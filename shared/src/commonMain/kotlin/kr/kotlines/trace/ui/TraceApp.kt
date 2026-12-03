@@ -24,14 +24,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import kr.kotlines.trace.ads.AdProvider
 import kr.kotlines.trace.ads.NoOpAdProvider
+import kr.kotlines.trace.data.ExamRefRepository
+import kr.kotlines.trace.data.ExamSession
+import kr.kotlines.trace.data.InMemoryExamRefRepository
 import kr.kotlines.trace.data.InMemoryQuestionRepository
 import kr.kotlines.trace.data.InMemoryWrongNoteStore
 import kr.kotlines.trace.data.QuestionRepository
+import kr.kotlines.trace.data.SampleExamRefs
 import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.data.WrongNoteStore
+import kr.kotlines.trace.domain.ExamGradeOutcome
+import kr.kotlines.trace.domain.ExamQuestionRef
 import kr.kotlines.trace.domain.GradeResult
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.Subject
@@ -41,11 +48,15 @@ private sealed interface Screen {
     data object SubjectList : Screen
     data class Solve(val subject: Subject) : Screen
     data object WrongNotes : Screen
+    data object ExamSessions : Screen
+    data class ExamQuestions(val session: ExamSession) : Screen
+    data class ExamSolve(val ref: ExamQuestionRef, val from: ExamSession) : Screen
 }
 
 @Composable
 fun TraceApp(
     repository: QuestionRepository = remember { InMemoryQuestionRepository(SampleQuestions.all) },
+    examRefs: ExamRefRepository = remember { InMemoryExamRefRepository(SampleExamRefs.all) },
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
     ads: AdProvider = NoOpAdProvider,
 ) {
@@ -56,6 +67,23 @@ fun TraceApp(
             Screen.SubjectList -> SubjectListScreen(
                 onSubjectClick = { screen = Screen.Solve(it) },
                 onWrongNotesClick = { screen = Screen.WrongNotes },
+                onExamClick = { screen = Screen.ExamSessions },
+            )
+            Screen.ExamSessions -> ExamSessionScreen(
+                sessions = examRefs.sessions(),
+                onSessionClick = { screen = Screen.ExamQuestions(it) },
+                onBack = { screen = Screen.SubjectList },
+            )
+            is Screen.ExamQuestions -> ExamQuestionListScreen(
+                session = current.session,
+                refs = examRefs.refsIn(current.session, SubjectCatalog.MATH),
+                onQuestionClick = { screen = Screen.ExamSolve(it, current.session) },
+                onBack = { screen = Screen.ExamSessions },
+            )
+            is Screen.ExamSolve -> ExamSolveScreen(
+                ref = current.ref,
+                onGraded = wrongNotes::record,
+                onBack = { screen = Screen.ExamQuestions(current.from) },
             )
             is Screen.Solve -> SolveScreen(
                 subject = current.subject,
@@ -65,6 +93,7 @@ fun TraceApp(
             )
             Screen.WrongNotes -> WrongNoteScreen(
                 questions = wrongNotes.wrongQuestionIds().mapNotNull(repository::findById),
+                examRefs = wrongNotes.wrongQuestionIds().mapNotNull(examRefs::findById),
                 onBack = { screen = Screen.SubjectList },
             )
         }
@@ -76,6 +105,7 @@ fun TraceApp(
 private fun SubjectListScreen(
     onSubjectClick: (Subject) -> Unit,
     onWrongNotesClick: () -> Unit,
+    onExamClick: () -> Unit,
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text("Trace") }) }) { padding ->
         LazyColumn(
@@ -97,6 +127,7 @@ private fun SubjectListScreen(
                     }
                 }
             }
+            item { TextButton(onClick = onExamClick) { Text("평가원 기출 풀이") } }
             item { TextButton(onClick = onWrongNotesClick) { Text("오답노트") } }
         }
     }
@@ -165,8 +196,10 @@ private fun SolveScreen(
 @Composable
 private fun WrongNoteScreen(
     questions: List<Question>,
+    examRefs: List<ExamQuestionRef>,
     onBack: () -> Unit,
 ) {
+    val uriHandler = LocalUriHandler.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -179,9 +212,20 @@ private fun WrongNoteScreen(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (questions.isEmpty()) {
+            if (questions.isEmpty() && examRefs.isEmpty()) {
                 item { Text("틀린 문항이 없습니다.") }
             } else {
+                items(examRefs, key = { it.id }) { ref ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(ref.title)
+                            Text(ref.explanation, style = MaterialTheme.typography.bodySmall)
+                            ref.officialUrl?.let { url ->
+                                TextButton(onClick = { uriHandler.openUri(url) }) { Text("공식 원문 열기") }
+                            }
+                        }
+                    }
+                }
                 items(questions, key = { it.id }) { q ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
@@ -189,6 +233,124 @@ private fun WrongNoteScreen(
                             Text(q.explanation, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamSessionScreen(
+    sessions: List<ExamSession>,
+    onSessionClick: (ExamSession) -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("평가원 기출 풀이") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (sessions.isEmpty()) item { Text("등록된 회차가 없습니다.") }
+            items(sessions, key = { "${it.year}-${it.examType}" }) { session ->
+                Card(Modifier.fillMaxWidth().clickable { onSessionClick(session) }) {
+                    Text(session.label, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamQuestionListScreen(
+    session: ExamSession,
+    refs: List<ExamQuestionRef>,
+    onQuestionClick: (ExamQuestionRef) -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(session.label) },
+                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (refs.isEmpty()) item { Text("등록된 문항이 없습니다.") }
+            items(refs, key = { it.id }) { ref ->
+                Card(Modifier.fillMaxWidth().clickable { onQuestionClick(ref) }) {
+                    Text("${ref.number}번", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+private const val EXAM_CHOICE_COUNT = 5
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamSolveScreen(
+    ref: ExamQuestionRef,
+    onGraded: (GradeResult) -> Unit,
+    onBack: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    var selected by remember(ref.id) { mutableStateOf<Int?>(null) }
+    var outcome by remember(ref.id) { mutableStateOf<ExamGradeOutcome?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(ref.title) },
+                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val url = ref.officialUrl
+            if (url != null) {
+                Button(onClick = { uriHandler.openUri(url) }) { Text("공식 원문 열기 (외부 브라우저)") }
+            } else {
+                Text("공식 원문 URL 미등록", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("정답 번호를 선택하세요.", style = MaterialTheme.typography.titleMedium)
+            for (n in 1..EXAM_CHOICE_COUNT) {
+                Row(Modifier.fillMaxWidth().clickable(enabled = outcome == null) { selected = n }) {
+                    RadioButton(selected = selected == n, onClick = null)
+                    Text("$n", Modifier.padding(start = 8.dp))
+                }
+            }
+            when (val current = outcome) {
+                null -> Button(
+                    enabled = selected != null,
+                    onClick = {
+                        val result = ref.grade(selected!!)
+                        outcome = result
+                        if (result is ExamGradeOutcome.Graded) onGraded(result.result)
+                    },
+                ) { Text("채점") }
+                ExamGradeOutcome.AnswerNotEntered -> Text("정답 미입력 상태라 채점할 수 없습니다.")
+                is ExamGradeOutcome.Graded -> {
+                    val r = current.result
+                    Text(if (r.isCorrect) "정답" else "오답 (정답: ${r.correctIndex + 1}번)")
+                    Text(ref.explanation.ifBlank { "자체 해설 미작성" })
+                    if (!r.isCorrect) Text("오답노트에 저장되었습니다.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
