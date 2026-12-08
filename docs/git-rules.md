@@ -19,8 +19,21 @@
 | `feature/` | 새 기능 |
 | `fix/` | 버그 수정 |
 | `chore/` | 도구·문서·빌드·잡무 (기능 변경 없음) |
+| `design/` | UI·스펙·Figma 등 디자인/명세만 (앱 런타임 코드 변경 없음) |
 
-예: `feature/wrong-note-persist`, `fix/exam-ref-https`, `chore/git-rules`
+예: `feature/wrong-note-persist`, `fix/exam-ref-https`, `chore/git-rules`, `design/homework-submit-flow`
+
+## 클라이언트 + 백엔드
+
+| 기본 | 내용 |
+| --- | --- |
+| **한 브랜치** | 같은 기능의 client(앱) + backend는 **기본으로 한 feature 브랜치**에 함께 둔다 |
+
+| 예외 분리 | 내용 |
+| --- | --- |
+| 필요할 때만 | `feature/<name>-api` 와 `feature/<name>-ui`(또는 `-client`)로 나눈다 |
+| 계약 순서 | **API 계약(또는 공유 타입)을 먼저** 랜딩하거나, 공유 타입을 양쪽에서 깨지지 않게 신중히 맞춘다 |
+| 분리 사유 예 | 리뷰 부담, 배포 일정 불일치, 백엔드만 선행 필요 |
 
 ## 워크플로
 
