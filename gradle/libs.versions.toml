@@ -1,3 +1,6 @@
+# Trace toolchain lock — keep in sync with architecture.md §10
+# KMP + Compose Multiplatform; Android + iOS (iosArm64 / iosSimulatorArm64)
+
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -5,10 +8,23 @@ compose-multiplatform = "1.13.0"
 kotlinx-serialization = "1.13.0"
 androidx-activity = "1.13.0"
 
+# Android SDK levels (architecture.md §10)
+min-sdk = "26"
+compile-sdk = "37"
+target-sdk = "36"
+app-version-name = "0.1.0"
+app-version-code = "1"
+
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+
+# CMP artifacts (plugin aliases deprecated — declare coords in catalog)
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-multiplatform" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

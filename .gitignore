@@ -1,9 +1,15 @@
 .gradle/
 build/
 local.properties
+.env
+.env.*
+*.jks
+*.keystore
+secrets/
 .idea/
 *.iml
 .kotlin/
 .DS_Store
 xcuserdata/
 iosApp/Pods/
+DerivedData/

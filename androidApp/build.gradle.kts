@@ -7,15 +7,17 @@ plugins {
 android {
     namespace = "kr.kotlines.trace.android"
     compileSdk {
-            version = release(37) { minorApiLevel = 1 }
+        version = release(libs.versions.compile.sdk.get().toInt()) {
+            minorApiLevel = 1
         }
+    }
 
     defaultConfig {
         applicationId = "kr.kotlines.trace"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        minSdk = libs.versions.min.sdk.get().toInt()
+        targetSdk = libs.versions.target.sdk.get().toInt()
+        versionCode = libs.versions.app.version.code.get().toInt()
+        versionName = libs.versions.app.version.name.get()
     }
     buildTypes {
         release {

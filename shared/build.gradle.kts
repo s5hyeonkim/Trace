@@ -10,12 +10,15 @@ kotlin {
     android {
         namespace = "kr.kotlines.trace.shared"
         compileSdk {
-            version = release(37) { minorApiLevel = 1 }
+            version = release(libs.versions.compile.sdk.get().toInt()) {
+                minorApiLevel = 1
+            }
         }
-        minSdk = 26
+        minSdk = libs.versions.min.sdk.get().toInt()
         withHostTestBuilder {}
     }
 
+    // iOS targets → static Shared.framework (consumed by iosApp/)
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
@@ -25,10 +28,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
