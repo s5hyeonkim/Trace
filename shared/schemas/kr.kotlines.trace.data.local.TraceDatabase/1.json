@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8a5c036002d0d9bba3c814958fccc4c2",
+    "identityHash": "3bdbe712d4b1deeabb1579fb80b8d3a6",
     "entities": [
       {
         "tableName": "subject",
@@ -325,11 +325,40 @@
             "id"
           ]
         }
+      },
+      {
+        "tableName": "answer_credit_balance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `userId` TEXT, `balance` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "balance",
+            "columnName": "balance",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8a5c036002d0d9bba3c814958fccc4c2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3bdbe712d4b1deeabb1579fb80b8d3a6')"
     ]
   }
 }
