@@ -1,8 +1,11 @@
 package kr.kotlines.trace.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,15 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +68,7 @@ fun TraceApp(
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.SubjectList) }
 
-    MaterialTheme {
+    TraceTheme {
         when (val current = screen) {
             Screen.SubjectList -> SubjectListScreen(
                 onSubjectClick = { screen = Screen.Solve(it) },
@@ -113,7 +119,7 @@ private fun SubjectListScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(SubjectCatalog.all, key = { it.id }) { subject ->
-                Card(
+                TraceCard(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = subject.isAvailable) {
                         onSubjectClick(subject)
                     },
@@ -181,8 +187,11 @@ private fun SolveScreen(
                         },
                     ) { Text("채점") }
                 } else {
-                    Text(if (graded.isCorrect) "정답" else "오답 (정답: ${graded.correctIndex + 1}번)")
-                    Text(question.explanation)
+                    GradeBanner(
+                        correct = graded.isCorrect,
+                        title = if (graded.isCorrect) "정답" else "오답 (정답: ${graded.correctIndex + 1}번)",
+                        detail = question.explanation,
+                    )
                     if (index < questions.lastIndex) {
                         Button(onClick = { index += 1 }) { Text("다음 문항") }
                     }
@@ -216,7 +225,7 @@ private fun WrongNoteScreen(
                 item { Text("틀린 문항이 없습니다.") }
             } else {
                 items(examRefs, key = { it.id }) { ref ->
-                    Card(Modifier.fillMaxWidth()) {
+                    TraceCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(ref.title)
                             Text(ref.explanation, style = MaterialTheme.typography.bodySmall)
@@ -227,7 +236,7 @@ private fun WrongNoteScreen(
                     }
                 }
                 items(questions, key = { it.id }) { q ->
-                    Card(Modifier.fillMaxWidth()) {
+                    TraceCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(q.prompt)
                             Text(q.explanation, style = MaterialTheme.typography.bodySmall)
@@ -260,7 +269,7 @@ private fun ExamSessionScreen(
         ) {
             if (sessions.isEmpty()) item { Text("등록된 회차가 없습니다.") }
             items(sessions, key = { "${it.year}-${it.examType}" }) { session ->
-                Card(Modifier.fillMaxWidth().clickable { onSessionClick(session) }) {
+                TraceCard(Modifier.fillMaxWidth().clickable { onSessionClick(session) }) {
                     Text(session.label, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -290,7 +299,7 @@ private fun ExamQuestionListScreen(
         ) {
             if (refs.isEmpty()) item { Text("등록된 문항이 없습니다.") }
             items(refs, key = { it.id }) { ref ->
-                Card(Modifier.fillMaxWidth().clickable { onQuestionClick(ref) }) {
+                TraceCard(Modifier.fillMaxWidth().clickable { onQuestionClick(ref) }) {
                     Text("${ref.number}번", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -348,11 +357,44 @@ private fun ExamSolveScreen(
                 ExamGradeOutcome.AnswerNotEntered -> Text("정답 미입력 상태라 채점할 수 없습니다.")
                 is ExamGradeOutcome.Graded -> {
                     val r = current.result
-                    Text(if (r.isCorrect) "정답" else "오답 (정답: ${r.correctIndex + 1}번)")
-                    Text(ref.explanation.ifBlank { "자체 해설 미작성" })
+                    GradeBanner(
+                        correct = r.isCorrect,
+                        title = if (r.isCorrect) "정답" else "오답 (정답: ${r.correctIndex + 1}번)",
+                        detail = ref.explanation.ifBlank { "자체 해설 미작성" },
+                    )
                     if (!r.isCorrect) Text("오답노트에 저장되었습니다.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TraceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OutlinedCard(
+        modifier = modifier,
+        colors = CardDefaults.outlinedCardColors(containerColor = TraceColors.surface),
+        border = BorderStroke(1.dp, TraceColors.line),
+        content = content,
+    )
+}
+
+@Composable
+private fun GradeBanner(correct: Boolean, title: String, detail: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (correct) TraceColors.mist else TraceColors.brandWash)
+                .padding(16.dp),
+            color = TraceColors.ink,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        if (detail.isNotBlank()) Text(detail, color = TraceColors.ink)
     }
 }
