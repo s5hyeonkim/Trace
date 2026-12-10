@@ -11,6 +11,7 @@ import androidx.room.RoomDatabaseConstructor
         CurriculumUnitEntity::class,
         QuestionEntity::class,
         ExamQuestionRefEntity::class,
+        WrongNoteEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -19,6 +20,7 @@ import androidx.room.RoomDatabaseConstructor
 abstract class TraceDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
     abstract fun examRefDao(): ExamRefDao
+    abstract fun wrongNoteDao(): WrongNoteDao
 }
 
 @Suppress("KotlinNoActualForExpect")
