@@ -1,16 +1,11 @@
 package kr.kotlines.trace.data.local
 
+import kr.kotlines.trace.data.AnswerCreditRepository
 import kr.kotlines.trace.domain.AnswerCreditBalance
-
-interface AnswerCreditStore {
-    suspend fun read(): AnswerCreditBalance
-    suspend fun grant(): AnswerCreditBalance
-    suspend fun spend(): AnswerCreditBalance?
-}
 
 class RoomAnswerCreditStore(
     private val dao: AnswerCreditDao,
-) : AnswerCreditStore {
+) : AnswerCreditRepository {
     override suspend fun read(): AnswerCreditBalance = current()
 
     override suspend fun grant(): AnswerCreditBalance {
