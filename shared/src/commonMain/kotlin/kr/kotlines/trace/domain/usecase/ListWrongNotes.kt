@@ -1,14 +1,14 @@
 package kr.kotlines.trace.domain.usecase
 
+import kr.kotlines.trace.data.CatalogQuestionRepository
 import kr.kotlines.trace.data.local.ExamRefStore
-import kr.kotlines.trace.data.local.QuestionStore
 import kr.kotlines.trace.data.local.WrongNoteRecordStore
 import kr.kotlines.trace.domain.WrongNoteEntry
 
 /** 행, 문항 식별, 정답 번호만 돌려준다. 해설은 넣지 않는다. */
 class ListWrongNotes(
     private val notes: WrongNoteRecordStore,
-    private val questions: QuestionStore,
+    private val questions: CatalogQuestionRepository,
     private val exams: ExamRefStore,
 ) {
     suspend operator fun invoke(): List<WrongNoteEntry> =

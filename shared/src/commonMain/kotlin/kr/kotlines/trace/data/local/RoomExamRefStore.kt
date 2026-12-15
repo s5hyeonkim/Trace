@@ -1,6 +1,7 @@
 package kr.kotlines.trace.data.local
 
 import kr.kotlines.trace.data.SampleExamRefs
+import kr.kotlines.trace.data.SubjectRepository
 import kr.kotlines.trace.domain.ExamQuestionRef
 
 interface ExamRefStore {
@@ -10,7 +11,7 @@ interface ExamRefStore {
 
 class RoomExamRefStore(
     private val dao: ExamRefDao,
-    private val subjects: SubjectStore,
+    private val subjects: SubjectRepository,
 ) : ExamRefStore {
     override suspend fun all(): List<ExamQuestionRef> {
         seedIfEmpty()

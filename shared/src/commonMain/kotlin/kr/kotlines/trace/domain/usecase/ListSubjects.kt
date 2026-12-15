@@ -1,12 +1,12 @@
 package kr.kotlines.trace.domain.usecase
 
-import kr.kotlines.trace.data.local.SubjectStore
+import kr.kotlines.trace.data.SubjectRepository
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
 
 /** 저장 순서가 아니라 카탈로그 순서로 과목을 돌려준다. 단원이 없으면 준비 중이다. */
 class ListSubjects(
-    private val subjects: SubjectStore,
+    private val subjects: SubjectRepository,
 ) {
     suspend operator fun invoke(): List<Subject> {
         val stored = subjects.all()
