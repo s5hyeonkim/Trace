@@ -2,12 +2,12 @@ package kr.kotlines.trace.domain.usecase
 
 import kr.kotlines.trace.data.CatalogQuestionRepository
 import kr.kotlines.trace.data.ExamReferenceRepository
-import kr.kotlines.trace.data.local.WrongNoteRecordStore
+import kr.kotlines.trace.data.WrongNoteRepository
 import kr.kotlines.trace.domain.WrongNoteEntry
 
 /** 행, 문항 식별, 정답 번호만 돌려준다. 해설은 넣지 않는다. */
 class ListWrongNotes(
-    private val notes: WrongNoteRecordStore,
+    private val notes: WrongNoteRepository,
     private val questions: CatalogQuestionRepository,
     private val exams: ExamReferenceRepository,
 ) {
