@@ -1,10 +1,10 @@
 package kr.kotlines.trace.domain.usecase
 
+import kr.kotlines.trace.data.ExamReferenceRepository
 import kr.kotlines.trace.data.ExamSession
-import kr.kotlines.trace.data.local.ExamRefStore
 
 class ListExamSessions(
-    private val exams: ExamRefStore,
+    private val exams: ExamReferenceRepository,
 ) {
     suspend operator fun invoke(): List<ExamSession> =
         exams.all()

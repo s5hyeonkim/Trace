@@ -1,7 +1,7 @@
 package kr.kotlines.trace.domain.usecase
 
 import kr.kotlines.trace.data.CatalogQuestionRepository
-import kr.kotlines.trace.data.local.ExamRefStore
+import kr.kotlines.trace.data.ExamReferenceRepository
 import kr.kotlines.trace.data.local.WrongNoteRecordStore
 import kr.kotlines.trace.domain.WrongNoteEntry
 
@@ -9,7 +9,7 @@ import kr.kotlines.trace.domain.WrongNoteEntry
 class ListWrongNotes(
     private val notes: WrongNoteRecordStore,
     private val questions: CatalogQuestionRepository,
-    private val exams: ExamRefStore,
+    private val exams: ExamReferenceRepository,
 ) {
     suspend operator fun invoke(): List<WrongNoteEntry> =
         notes.localNotes().map { note ->
