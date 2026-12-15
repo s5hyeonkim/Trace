@@ -3,6 +3,7 @@ package kr.kotlines.trace.data.local
 import kr.kotlines.trace.data.ExamReferenceRepository
 import kr.kotlines.trace.data.SampleExamRefs
 import kr.kotlines.trace.data.SubjectRepository
+import kr.kotlines.trace.domain.ExamQuestionRef
 
 class RoomExamRefStore(
     private val dao: ExamRefDao,
