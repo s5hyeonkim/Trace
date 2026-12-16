@@ -38,6 +38,7 @@ import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.data.WrongNoteStore
 import kr.kotlines.trace.domain.GradeResult
 import kr.kotlines.trace.domain.Question
+import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
 
@@ -49,7 +50,11 @@ private sealed interface Screen {
 
 @Composable
 fun TraceApp(
-    repository: QuestionRepository = remember { InMemoryQuestionRepository(SampleQuestions.all) },
+    repository: QuestionRepository = remember {
+        InMemoryQuestionRepository(
+            SampleQuestions.all.filter { it.kind == QuestionKind.MULTIPLE_CHOICE },
+        )
+    },
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.SubjectList) }

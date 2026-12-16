@@ -11,10 +11,11 @@ class GradeQuestionTest {
     @Test
     fun gradeReportsTheSelectedIndexAndDoesNotCarryExplanation() {
         val question = SampleQuestions.all.first()
-        val graded = GradeQuestion()(question, question.answerIndex)
+        val answer = question.answerIndex!!
+        val graded = GradeQuestion()(question, answer)
         assertTrue(graded.isCorrect)
         assertEquals(question.id, graded.questionId)
-        assertEquals(question.answerIndex, graded.correctIndex)
-        assertFalse(GradeQuestion()(question, (question.answerIndex + 1) % question.choices.size).isCorrect)
+        assertEquals(answer, graded.correctIndex)
+        assertFalse(GradeQuestion()(question, (answer + 1) % question.choices.size).isCorrect)
     }
 }

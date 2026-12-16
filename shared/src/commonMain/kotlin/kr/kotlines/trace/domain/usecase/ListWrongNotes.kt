@@ -15,7 +15,7 @@ class ListWrongNotes(
             WrongNoteEntry(
                 note = note,
                 title = question?.prompt ?: note.questionId,
-                answerNumber = question?.let { it.answerIndex + 1 },
+                answerNumber = question?.answerIndex?.plus(1),
             )
         }
 }

@@ -12,6 +12,7 @@ class InMemoryQuestionRepository(
 ) : QuestionRepository {
     override fun questionsFor(subjectId: String, unitId: String?): List<Question> =
         questions.filter { it.subjectId == subjectId && (unitId == null || it.unitId == unitId) }
+            .sortedWith(compareBy({ it.subunitId }, { it.number }))
 
     override fun findById(id: String): Question? = questions.firstOrNull { it.id == id }
 }

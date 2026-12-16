@@ -21,8 +21,9 @@ class DomainTest {
     @Test
     fun gradingMatchesAnswerIndex() {
         val q = SampleQuestions.all.first()
-        assertTrue(q.grade(q.answerIndex).isCorrect)
-        assertFalse(q.grade((q.answerIndex + 1) % q.choices.size).isCorrect)
+        val answer = q.answerIndex!!
+        assertTrue(q.grade(answer).isCorrect)
+        assertFalse(q.grade((answer + 1) % q.choices.size).isCorrect)
     }
 
     @Test
@@ -34,8 +35,9 @@ class DomainTest {
     @Test
     fun repositoryFiltersByUnit() {
         val repo = InMemoryQuestionRepository(SampleQuestions.all)
-        assertEquals(1, repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA).size)
-        assertEquals(2, repo.questionsFor(SubjectCatalog.MATH).size)
+        assertEquals(3, repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA).size)
+        assertEquals(listOf(1, 3, 5), repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA).map { it.number })
+        assertEquals(5, repo.questionsFor(SubjectCatalog.MATH).size)
         assertTrue(repo.questionsFor(SubjectCatalog.KOREAN).isEmpty())
     }
 
@@ -43,9 +45,10 @@ class DomainTest {
     fun wrongNoteTracksIncorrectAndClearsOnCorrect() {
         val store = InMemoryWrongNoteStore()
         val q = SampleQuestions.all.first()
-        store.record(q.grade((q.answerIndex + 1) % q.choices.size))
+        val answer = q.answerIndex!!
+        store.record(q.grade((answer + 1) % q.choices.size))
         assertEquals(listOf(q.id), store.wrongQuestionIds())
-        store.record(q.grade(q.answerIndex))
+        store.record(q.grade(answer))
         assertTrue(store.wrongQuestionIds().isEmpty())
     }
 }

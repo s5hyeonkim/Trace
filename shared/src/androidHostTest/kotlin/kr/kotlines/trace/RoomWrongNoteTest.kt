@@ -23,15 +23,16 @@ class RoomWrongNoteTest {
             val notes = RoomWrongNoteStore(db.wrongNoteDao())
             val record = RecordPracticeResult(notes) { 1_700_000_000_000 }
             val question = catalog.publicQuestions(SubjectCatalog.MATH, null).first()
-            record(question.grade((question.answerIndex + 1) % question.choices.size), problemTypeId = "pt-sample")
-            record(question.grade((question.answerIndex + 1) % question.choices.size), problemTypeId = "pt-sample")
+            val answer = question.answerIndex!!
+            record(question.grade((answer + 1) % question.choices.size), problemTypeId = "pt-sample")
+            record(question.grade((answer + 1) % question.choices.size), problemTypeId = "pt-sample")
             val listed = ListWrongNotes(notes, catalog)()
             assertEquals(1, listed.size)
             assertEquals(question.prompt, listed.first().title)
-            assertEquals(question.answerIndex + 1, listed.first().answerNumber)
+            assertEquals(answer + 1, listed.first().answerNumber)
             assertEquals("pt-sample", listed.first().note.problemTypeId)
             assertNull(listed.first().note.userId)
-            record(question.grade(question.answerIndex))
+            record(question.grade(answer))
             assertTrue(ListWrongNotes(notes, catalog)().isEmpty())
         } finally {
             db.close()

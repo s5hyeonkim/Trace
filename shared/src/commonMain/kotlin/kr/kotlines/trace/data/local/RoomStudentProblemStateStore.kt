@@ -1,0 +1,28 @@
+package kr.kotlines.trace.data.local
+
+import kr.kotlines.trace.data.StudentProblemStateRepository
+import kr.kotlines.trace.domain.StudentProblemState
+import kr.kotlines.trace.domain.StudentProblemStatus
+
+class RoomStudentProblemStateStore(
+    private val dao: StudentProblemStateDao,
+) : StudentProblemStateRepository {
+    override suspend fun read(questionId: String): StudentProblemState {
+        val row = dao.find(questionId) ?: return StudentProblemState(
+            status = StudentProblemStatus.NOT_ATTEMPTED,
+            markedDifficult = false,
+        )
+        return StudentProblemState(
+            status = StudentProblemStatus.valueOf(row.status),
+            markedDifficult = row.markedDifficult,
+        )
+    }
+
+    override suspend fun save(questionId: String, state: StudentProblemState) {
+        dao.upsert(state.toEntity(questionId))
+    }
+
+    override suspend fun setMarkedDifficult(questionId: String, markedDifficult: Boolean) {
+        save(questionId, read(questionId).copy(markedDifficult = markedDifficult))
+    }
+}
