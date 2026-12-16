@@ -2,7 +2,6 @@ package kr.kotlines.trace
 
 import kotlinx.coroutines.test.runTest
 import kr.kotlines.trace.data.local.RoomCatalogStore
-import kr.kotlines.trace.data.local.RoomExamRefStore
 import kr.kotlines.trace.data.local.RoomWrongNoteStore
 import kr.kotlines.trace.domain.usecase.ListWrongNotes
 import kr.kotlines.trace.domain.usecase.RecordPracticeResult
@@ -26,18 +25,14 @@ class RoomWrongNoteTest {
             val question = catalog.publicQuestions(SubjectCatalog.MATH, null).first()
             record(question.grade((question.answerIndex + 1) % question.choices.size), problemTypeId = "pt-sample")
             record(question.grade((question.answerIndex + 1) % question.choices.size), problemTypeId = "pt-sample")
-            val listed = ListWrongNotes(
-                notes,
-                catalog,
-                RoomExamRefStore(db.examRefDao(), catalog),
-            )()
+            val listed = ListWrongNotes(notes, catalog)()
             assertEquals(1, listed.size)
             assertEquals(question.prompt, listed.first().title)
             assertEquals(question.answerIndex + 1, listed.first().answerNumber)
             assertEquals("pt-sample", listed.first().note.problemTypeId)
             assertNull(listed.first().note.userId)
             record(question.grade(question.answerIndex))
-            assertTrue(ListWrongNotes(notes, catalog, RoomExamRefStore(db.examRefDao(), catalog))().isEmpty())
+            assertTrue(ListWrongNotes(notes, catalog)().isEmpty())
         } finally {
             db.close()
         }
