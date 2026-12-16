@@ -21,7 +21,7 @@ Source of truth for product architecture: Project store `docs/architecture.md` Â
 | Path | Role |
 | --- | --- |
 | `:androidApp` | Android entry â†’ `TraceApp()` |
-| `:shared` | domain / data / ui / ads + iOS `Shared` framework |
+| `:shared` | domain / data / ui + iOS `Shared` framework |
 | `iosApp/` | SwiftUI shell (not a Gradle module; `.xcodeproj` still missing) |
 
 ## Local setup

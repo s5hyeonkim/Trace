@@ -32,8 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import kr.kotlines.trace.ads.AdProvider
-import kr.kotlines.trace.ads.NoOpAdProvider
 import kr.kotlines.trace.data.ExamRefRepository
 import kr.kotlines.trace.data.ExamSession
 import kr.kotlines.trace.data.InMemoryExamRefRepository
@@ -64,7 +62,6 @@ fun TraceApp(
     repository: QuestionRepository = remember { InMemoryQuestionRepository(SampleQuestions.all) },
     examRefs: ExamRefRepository = remember { InMemoryExamRefRepository(SampleExamRefs.all) },
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
-    ads: AdProvider = NoOpAdProvider,
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.SubjectList) }
 
