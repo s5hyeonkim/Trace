@@ -1,0 +1,64 @@
+package kr.kotlines.trace
+
+import androidx.room.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.test.runTest
+import kr.kotlines.trace.data.local.RoomCatalogStore
+import kr.kotlines.trace.data.local.TraceDatabase
+import kr.kotlines.trace.data.local.toEntity
+import kr.kotlines.trace.domain.ContentTier
+import kr.kotlines.trace.domain.SubjectCatalog
+import kr.kotlines.trace.domain.usecase.ListSubjects
+import kr.kotlines.trace.domain.usecase.LoadQuestions
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+class RoomCatalogTest {
+    @Test
+    fun subjectsKeepCatalogOrderAndEmptyUnitsStayUnavailable() = runTest {
+        val db = openMemoryDatabase()
+        try {
+            val subjects = ListSubjects(RoomCatalogStore(db.catalogDao()))()
+            assertEquals(SubjectCatalog.all.map { it.id }, subjects.map { it.id })
+            assertEquals(listOf("대수", "미적분Ⅰ"), subjects.first { it.id == SubjectCatalog.MATH }.units.map { it.name })
+            assertFalse(subjects.first { it.id == SubjectCatalog.KOREAN }.isAvailable)
+            assertFalse(subjects.first { it.id == SubjectCatalog.ENGLISH }.isAvailable)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun loadQuestionsReturnsPublicSampleOnly() = runTest {
+        val db = openMemoryDatabase()
+        try {
+            val store = RoomCatalogStore(db.catalogDao())
+            store.all()
+            val teacher = store.findById("sample-algebra-001")!!.copy(
+                id = "teacher-only",
+                contentTier = ContentTier.CONTENT_TEACHER,
+            )
+            db.catalogDao().insertQuestions(listOf(teacher.toEntity()))
+            val loaded = LoadQuestions(store)(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA)
+            assertEquals(listOf("sample-algebra-001"), loaded.map { it.id })
+            assertTrue(loaded.all { it.contentTier == ContentTier.CONTENT_PUBLIC })
+            assertEquals(ContentTier.CONTENT_TEACHER, store.findById("teacher-only")?.contentTier)
+        } finally {
+            db.close()
+        }
+    }
+}
+
+internal fun openMemoryDatabase(): TraceDatabase =
+    Room.inMemoryDatabaseBuilder<TraceDatabase>(ApplicationProvider.getApplicationContext())
+        .setDriver(AndroidSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .build()

@@ -14,6 +14,7 @@ data class Question(
     val explanation: String,
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val source: String = "original",
+    val contentTier: ContentTier = ContentTier.CONTENT_PUBLIC,
 ) {
     init {
         require(choices.isNotEmpty()) { "choices must not be empty: $id" }
