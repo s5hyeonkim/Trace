@@ -213,8 +213,8 @@ private fun TraceCard(
 ) {
     OutlinedCard(
         modifier = modifier,
-        colors = CardDefaults.outlinedCardColors(containerColor = TraceColors.surface),
-        border = BorderStroke(1.dp, TraceColors.line),
+        colors = CardDefaults.outlinedCardColors(containerColor = TraceColors.card),
+        border = BorderStroke(1.dp, TraceColors.border),
         content = content,
     )
 }
@@ -226,12 +226,12 @@ private fun GradeBanner(correct: Boolean, title: String, detail: String) {
             title,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (correct) TraceColors.mist else TraceColors.brandWash)
+                .background(if (correct) TraceColors.correctFill else TraceColors.wrongFill)
                 .padding(16.dp),
-            color = TraceColors.ink,
+            color = TraceColors.textPrimary,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
         )
-        if (detail.isNotBlank()) Text(detail, color = TraceColors.ink)
+        if (detail.isNotBlank()) Text(detail, color = TraceColors.textPrimary)
     }
 }
