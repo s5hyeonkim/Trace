@@ -9,7 +9,11 @@ import androidx.room.RoomDatabaseConstructor
     entities = [
         SubjectEntity::class,
         CurriculumUnitEntity::class,
+        SubunitEntity::class,
+        ProblemTypeEntity::class,
+        BaseProblemEntity::class,
         QuestionEntity::class,
+        StudentProblemStateEntity::class,
         WrongNoteEntity::class,
     ],
     version = 1,
@@ -18,6 +22,7 @@ import androidx.room.RoomDatabaseConstructor
 @ConstructedBy(TraceDatabaseConstructor::class)
 abstract class TraceDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
+    abstract fun studentProblemStateDao(): StudentProblemStateDao
     abstract fun wrongNoteDao(): WrongNoteDao
 }
 

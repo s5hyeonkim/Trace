@@ -7,11 +7,17 @@ import androidx.room.PrimaryKey
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kr.kotlines.trace.domain.BaseProblem
 import kr.kotlines.trace.domain.ContentTier
 import kr.kotlines.trace.domain.CurriculumUnit
-import kr.kotlines.trace.domain.Difficulty
+import kr.kotlines.trace.domain.EssayRubric
+import kr.kotlines.trace.domain.ExplanationStep
+import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
+import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.StudentProblemStatus
 import kr.kotlines.trace.domain.Subject
+import kr.kotlines.trace.domain.Subunit
 
 @Entity(tableName = "subject")
 data class SubjectEntity(
@@ -38,6 +44,61 @@ data class CurriculumUnitEntity(
 )
 
 @Entity(
+    tableName = "subunit",
+    foreignKeys = [
+        ForeignKey(
+            entity = CurriculumUnitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["unitId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("unitId")],
+)
+data class SubunitEntity(
+    @PrimaryKey val id: String,
+    val unitId: String,
+    val name: String,
+)
+
+@Entity(
+    tableName = "problem_types",
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["subjectId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("subjectId")],
+)
+data class ProblemTypeEntity(
+    @PrimaryKey val id: String,
+    val subjectId: String,
+    val name: String,
+    val achievementStandard: String,
+)
+
+@Entity(
+    tableName = "base_problems",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProblemTypeEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["problemTypeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("problemTypeId")],
+)
+data class BaseProblemEntity(
+    @PrimaryKey val id: String,
+    val problemTypeId: String,
+    val statement: String,
+)
+
+@Entity(
     tableName = "question",
     foreignKeys = [
         ForeignKey(
@@ -52,36 +113,77 @@ data class CurriculumUnitEntity(
             childColumns = ["unitId"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = SubunitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["subunitId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = ProblemTypeEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["problemTypeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = BaseProblemEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["baseProblemId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
-    indices = [Index("subjectId"), Index("unitId")],
+    indices = [
+        Index("subjectId"),
+        Index("unitId"),
+        Index("subunitId"),
+        Index("problemTypeId"),
+        Index("baseProblemId"),
+        Index(value = ["subunitId", "number"], unique = true),
+    ],
 )
 data class QuestionEntity(
     @PrimaryKey val id: String,
     val subjectId: String,
     val unitId: String,
+    val subunitId: String,
+    val number: Int,
+    val problemTypeId: String,
+    val baseProblemId: String,
+    val kind: String,
+    val points: Int,
     val contentTier: String,
-    val achievementStandard: String,
     val prompt: String,
     val choices: String,
-    val answerIndex: Int,
-    val explanation: String,
-    val difficulty: String,
+    val answerIndex: Int?,
+    val shortAnswer: String?,
+    val essayRubric: String?,
+    val intent: String,
+    val steps: String,
     val source: String,
 )
 
 private val choiceList = ListSerializer(String.serializer())
+private val stepList = ListSerializer(ExplanationStep.serializer())
+private val rubricJson = Json { ignoreUnknownKeys = true }
 
 internal fun Question.toEntity(): QuestionEntity = QuestionEntity(
     id = id,
     subjectId = subjectId,
     unitId = unitId,
+    subunitId = subunitId,
+    number = number,
+    problemTypeId = problemTypeId,
+    baseProblemId = baseProblemId,
+    kind = kind.name,
+    points = points,
     contentTier = contentTier.name,
-    achievementStandard = achievementStandard,
     prompt = prompt,
     choices = Json.encodeToString(choiceList, choices),
     answerIndex = answerIndex,
-    explanation = explanation,
-    difficulty = difficulty.name,
+    shortAnswer = shortAnswer,
+    essayRubric = essayRubric?.let { rubricJson.encodeToString(EssayRubric.serializer(), it) },
+    intent = intent,
+    steps = Json.encodeToString(stepList, steps),
     source = source,
 )
 
@@ -89,15 +191,49 @@ internal fun QuestionEntity.toDomain(): Question = Question(
     id = id,
     subjectId = subjectId,
     unitId = unitId,
-    achievementStandard = achievementStandard,
+    subunitId = subunitId,
+    number = number,
+    problemTypeId = problemTypeId,
+    baseProblemId = baseProblemId,
+    kind = QuestionKind.valueOf(kind),
+    points = points,
     prompt = prompt,
     choices = Json.decodeFromString(choiceList, choices),
     answerIndex = answerIndex,
-    explanation = explanation,
-    difficulty = Difficulty.valueOf(difficulty),
-    source = source,
+    shortAnswer = shortAnswer,
+    essayRubric = essayRubric?.let { rubricJson.decodeFromString(EssayRubric.serializer(), it) },
+    intent = intent,
+    steps = Json.decodeFromString(stepList, steps),
     contentTier = ContentTier.valueOf(contentTier),
+    source = source,
 )
+
+internal fun Subunit.toEntity(): SubunitEntity = SubunitEntity(id, unitId, name)
+
+internal fun ProblemType.toEntity(): ProblemTypeEntity =
+    ProblemTypeEntity(id, subjectId, name, achievementStandard)
+
+internal fun BaseProblem.toEntity(): BaseProblemEntity = BaseProblemEntity(id, problemTypeId, statement)
+
+@Entity(
+    tableName = "student_problem_state",
+    foreignKeys = [
+        ForeignKey(
+            entity = QuestionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["questionId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("questionId")],
+)
+data class StudentProblemStateEntity(
+    @PrimaryKey val questionId: String,
+    val status: String,
+)
+
+internal fun StudentProblemStatus.toEntity(questionId: String): StudentProblemStateEntity =
+    StudentProblemStateEntity(questionId, name)
 
 internal fun subjectsFrom(
     subjects: List<SubjectEntity>,

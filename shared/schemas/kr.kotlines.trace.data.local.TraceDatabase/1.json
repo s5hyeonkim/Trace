@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "37e3b4ed661febf228d984eab653a867",
+    "identityHash": "63e883ead982dc54ebf71532fcbaf585",
     "entities": [
       {
         "tableName": "subject",
@@ -83,8 +83,176 @@
         ]
       },
       {
+        "tableName": "subunit",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `unitId` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`unitId`) REFERENCES `curriculum_unit`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unitId",
+            "columnName": "unitId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_subunit_unitId",
+            "unique": false,
+            "columnNames": [
+              "unitId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_subunit_unitId` ON `${TABLE_NAME}` (`unitId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "curriculum_unit",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "unitId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "problem_types",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `name` TEXT NOT NULL, `achievementStandard` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`subjectId`) REFERENCES `subject`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjectId",
+            "columnName": "subjectId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "achievementStandard",
+            "columnName": "achievementStandard",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_problem_types_subjectId",
+            "unique": false,
+            "columnNames": [
+              "subjectId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_problem_types_subjectId` ON `${TABLE_NAME}` (`subjectId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "subject",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "subjectId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "base_problems",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `problemTypeId` TEXT NOT NULL, `statement` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`problemTypeId`) REFERENCES `problem_types`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "problemTypeId",
+            "columnName": "problemTypeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statement",
+            "columnName": "statement",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_base_problems_problemTypeId",
+            "unique": false,
+            "columnNames": [
+              "problemTypeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_base_problems_problemTypeId` ON `${TABLE_NAME}` (`problemTypeId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "problem_types",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "problemTypeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "question",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `unitId` TEXT NOT NULL, `contentTier` TEXT NOT NULL, `achievementStandard` TEXT NOT NULL, `prompt` TEXT NOT NULL, `choices` TEXT NOT NULL, `answerIndex` INTEGER NOT NULL, `explanation` TEXT NOT NULL, `difficulty` TEXT NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`subjectId`) REFERENCES `subject`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`unitId`) REFERENCES `curriculum_unit`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `unitId` TEXT NOT NULL, `subunitId` TEXT NOT NULL, `number` INTEGER NOT NULL, `problemTypeId` TEXT NOT NULL, `baseProblemId` TEXT NOT NULL, `kind` TEXT NOT NULL, `points` INTEGER NOT NULL, `contentTier` TEXT NOT NULL, `prompt` TEXT NOT NULL, `choices` TEXT NOT NULL, `answerIndex` INTEGER, `shortAnswer` TEXT, `essayRubric` TEXT, `intent` TEXT NOT NULL, `steps` TEXT NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`subjectId`) REFERENCES `subject`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`unitId`) REFERENCES `curriculum_unit`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`subunitId`) REFERENCES `subunit`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`problemTypeId`) REFERENCES `problem_types`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`baseProblemId`) REFERENCES `base_problems`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -105,14 +273,44 @@
             "notNull": true
           },
           {
-            "fieldPath": "contentTier",
-            "columnName": "contentTier",
+            "fieldPath": "subunitId",
+            "columnName": "subunitId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "achievementStandard",
-            "columnName": "achievementStandard",
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "problemTypeId",
+            "columnName": "problemTypeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseProblemId",
+            "columnName": "baseProblemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "points",
+            "columnName": "points",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentTier",
+            "columnName": "contentTier",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -131,18 +329,27 @@
           {
             "fieldPath": "answerIndex",
             "columnName": "answerIndex",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           },
           {
-            "fieldPath": "explanation",
-            "columnName": "explanation",
+            "fieldPath": "shortAnswer",
+            "columnName": "shortAnswer",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "essayRubric",
+            "columnName": "essayRubric",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "intent",
+            "columnName": "intent",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "difficulty",
-            "columnName": "difficulty",
+            "fieldPath": "steps",
+            "columnName": "steps",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -177,6 +384,43 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_question_unitId` ON `${TABLE_NAME}` (`unitId`)"
+          },
+          {
+            "name": "index_question_subunitId",
+            "unique": false,
+            "columnNames": [
+              "subunitId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_subunitId` ON `${TABLE_NAME}` (`subunitId`)"
+          },
+          {
+            "name": "index_question_problemTypeId",
+            "unique": false,
+            "columnNames": [
+              "problemTypeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_problemTypeId` ON `${TABLE_NAME}` (`problemTypeId`)"
+          },
+          {
+            "name": "index_question_baseProblemId",
+            "unique": false,
+            "columnNames": [
+              "baseProblemId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_question_baseProblemId` ON `${TABLE_NAME}` (`baseProblemId`)"
+          },
+          {
+            "name": "index_question_subunitId_number",
+            "unique": true,
+            "columnNames": [
+              "subunitId",
+              "number"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_question_subunitId_number` ON `${TABLE_NAME}` (`subunitId`, `number`)"
           }
         ],
         "foreignKeys": [
@@ -197,6 +441,87 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "unitId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "subunit",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "subunitId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "problem_types",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "problemTypeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "base_problems",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "baseProblemId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "student_problem_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`questionId` TEXT NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`questionId`), FOREIGN KEY(`questionId`) REFERENCES `question`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "questionId",
+            "columnName": "questionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "questionId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_student_problem_state_questionId",
+            "unique": false,
+            "columnNames": [
+              "questionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_student_problem_state_questionId` ON `${TABLE_NAME}` (`questionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "question",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "questionId"
             ],
             "referencedColumns": [
               "id"
@@ -247,7 +572,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '37e3b4ed661febf228d984eab653a867')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '63e883ead982dc54ebf71532fcbaf585')"
     ]
   }
 }

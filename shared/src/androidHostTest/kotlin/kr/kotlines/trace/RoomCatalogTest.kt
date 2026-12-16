@@ -7,12 +7,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.test.runTest
 import kr.kotlines.trace.data.local.RoomCatalogStore
+import kr.kotlines.trace.data.local.RoomStudentProblemStateStore
 import kr.kotlines.trace.data.local.TraceDatabase
 import kr.kotlines.trace.data.local.toEntity
 import kr.kotlines.trace.domain.ContentTier
+import kr.kotlines.trace.domain.StudentProblemStatus
 import kr.kotlines.trace.domain.SubjectCatalog
 import kr.kotlines.trace.domain.usecase.ListSubjects
+import kr.kotlines.trace.domain.usecase.ListTwinQuestions
 import kr.kotlines.trace.domain.usecase.LoadQuestions
+import kr.kotlines.trace.domain.usecase.ReadStudentProblemStatus
+import kr.kotlines.trace.domain.usecase.SaveStudentProblemStatus
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
@@ -44,13 +49,19 @@ class RoomCatalogTest {
             store.all()
             val teacher = store.findById("sample-algebra-001")!!.copy(
                 id = "teacher-only",
+                number = 99,
                 contentTier = ContentTier.CONTENT_TEACHER,
             )
             db.catalogDao().insertQuestions(listOf(teacher.toEntity()))
             val loaded = LoadQuestions(store)(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA)
-            assertEquals(listOf("sample-algebra-001"), loaded.map { it.id })
+            assertEquals(listOf("sample-algebra-001", "sample-algebra-003", "sample-algebra-essay"), loaded.map { it.id })
             assertTrue(loaded.all { it.contentTier == ContentTier.CONTENT_PUBLIC })
             assertEquals(ContentTier.CONTENT_TEACHER, store.findById("teacher-only")?.contentTier)
+            assertEquals(listOf("sample-algebra-003", "teacher-only"), ListTwinQuestions(store)("sample-algebra-001").map { it.id })
+            val states = RoomStudentProblemStateStore(db.studentProblemStateDao())
+            assertEquals(StudentProblemStatus.NOT_ATTEMPTED, ReadStudentProblemStatus(states)("sample-algebra-001"))
+            SaveStudentProblemStatus(states)("sample-algebra-001", StudentProblemStatus.WRONG)
+            assertEquals(StudentProblemStatus.WRONG, ReadStudentProblemStatus(states)("sample-algebra-001"))
         } finally {
             db.close()
         }

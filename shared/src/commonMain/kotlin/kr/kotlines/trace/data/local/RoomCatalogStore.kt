@@ -21,11 +21,18 @@ class RoomCatalogStore(
         return dao.questions(subjectId, ContentTier.CONTENT_PUBLIC.name)
             .map { it.toDomain() }
             .filter { unitId == null || it.unitId == unitId }
+            .sortedWith(compareBy({ it.unitId }, { it.number }))
     }
 
     override suspend fun findById(id: String): Question? {
         seedIfEmpty()
         return dao.question(id)?.toDomain()
+    }
+
+    override suspend fun twinsOf(questionId: String): List<Question> {
+        seedIfEmpty()
+        val question = dao.question(questionId)?.toDomain() ?: return emptyList()
+        return dao.twins(question.baseProblemId, questionId).map { it.toDomain() }
     }
 
     private suspend fun seedIfEmpty() {
@@ -36,6 +43,9 @@ class RoomCatalogStore(
                 subject.units.map { CurriculumUnitEntity(it.id, subject.id, it.name) }
             },
             questions = SampleQuestions.all.map { it.toEntity() },
+            subunits = SampleQuestions.subunits.map { it.toEntity() },
+            problemTypes = SampleQuestions.problemTypes.map { it.toEntity() },
+            baseProblems = SampleQuestions.baseProblems.map { it.toEntity() },
         )
     }
 }

@@ -6,4 +6,5 @@ import kr.kotlines.trace.domain.Question
 interface CatalogQuestionRepository {
     suspend fun publicQuestions(subjectId: String, unitId: String?): List<Question>
     suspend fun findById(id: String): Question?
+    suspend fun twinsOf(questionId: String): List<Question>
 }
