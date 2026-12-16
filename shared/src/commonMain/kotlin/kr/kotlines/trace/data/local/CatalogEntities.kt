@@ -15,7 +15,7 @@ import kr.kotlines.trace.domain.ExplanationStep
 import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
-import kr.kotlines.trace.domain.StudentProblemStatus
+import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.Subunit
 
@@ -230,10 +230,11 @@ internal fun BaseProblem.toEntity(): BaseProblemEntity = BaseProblemEntity(id, p
 data class StudentProblemStateEntity(
     @PrimaryKey val questionId: String,
     val status: String,
+    val markedDifficult: Boolean,
 )
 
-internal fun StudentProblemStatus.toEntity(questionId: String): StudentProblemStateEntity =
-    StudentProblemStateEntity(questionId, name)
+internal fun StudentProblemState.toEntity(questionId: String): StudentProblemStateEntity =
+    StudentProblemStateEntity(questionId, status.name, markedDifficult)
 
 internal fun subjectsFrom(
     subjects: List<SubjectEntity>,

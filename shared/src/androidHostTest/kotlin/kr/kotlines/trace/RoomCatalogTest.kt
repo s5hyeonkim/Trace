@@ -11,6 +11,7 @@ import kr.kotlines.trace.data.local.RoomStudentProblemStateStore
 import kr.kotlines.trace.data.local.TraceDatabase
 import kr.kotlines.trace.data.local.toEntity
 import kr.kotlines.trace.domain.ContentTier
+import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.StudentProblemStatus
 import kr.kotlines.trace.domain.SubjectCatalog
 import kr.kotlines.trace.domain.usecase.ListSubjects
@@ -18,6 +19,7 @@ import kr.kotlines.trace.domain.usecase.ListTwinQuestions
 import kr.kotlines.trace.domain.usecase.LoadQuestions
 import kr.kotlines.trace.domain.usecase.ReadStudentProblemStatus
 import kr.kotlines.trace.domain.usecase.SaveStudentProblemStatus
+import kr.kotlines.trace.domain.usecase.SetMarkedDifficult
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
@@ -59,9 +61,20 @@ class RoomCatalogTest {
             assertEquals(ContentTier.CONTENT_TEACHER, store.findById("teacher-only")?.contentTier)
             assertEquals(listOf("sample-algebra-003", "teacher-only"), ListTwinQuestions(store)("sample-algebra-001").map { it.id })
             val states = RoomStudentProblemStateStore(db.studentProblemStateDao())
-            assertEquals(StudentProblemStatus.NOT_ATTEMPTED, ReadStudentProblemStatus(states)("sample-algebra-001"))
-            SaveStudentProblemStatus(states)("sample-algebra-001", StudentProblemStatus.WRONG)
-            assertEquals(StudentProblemStatus.WRONG, ReadStudentProblemStatus(states)("sample-algebra-001"))
+            val missing = ReadStudentProblemStatus(states)("sample-algebra-001")
+            assertEquals(StudentProblemStatus.NOT_ATTEMPTED, missing.status)
+            assertFalse(missing.markedDifficult)
+            SaveStudentProblemStatus(states)(
+                "sample-algebra-001",
+                StudentProblemState(StudentProblemStatus.WRONG, markedDifficult = true),
+            )
+            val saved = ReadStudentProblemStatus(states)("sample-algebra-001")
+            assertEquals(StudentProblemStatus.WRONG, saved.status)
+            assertTrue(saved.markedDifficult)
+            SetMarkedDifficult(states)("sample-algebra-001", false)
+            val cleared = ReadStudentProblemStatus(states)("sample-algebra-001")
+            assertEquals(StudentProblemStatus.WRONG, cleared.status)
+            assertFalse(cleared.markedDifficult)
         } finally {
             db.close()
         }

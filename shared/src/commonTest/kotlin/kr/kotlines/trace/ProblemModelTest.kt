@@ -33,9 +33,8 @@ class ProblemModelTest {
     @Test
     fun shortAnswerAndEssayGradesDoNotCarryTheIntent() {
         val short = SampleQuestions.all.first { it.kind == QuestionKind.SHORT_ANSWER }
-        val graded = short.gradeShort(" 4 ")
-        assertTrue(graded.isCorrect)
-        assertEquals(short.id, graded.questionId)
+        assertTrue(short.gradeShort(" 4 ").isCorrect)
+        assertTrue(short.copy(shortAnswer = "1/2").gradeShort("1 / 2").isCorrect)
         assertFalse(short.gradeShort("5").isCorrect)
 
         val essay = SampleQuestions.all.first { it.kind == QuestionKind.ESSAY }

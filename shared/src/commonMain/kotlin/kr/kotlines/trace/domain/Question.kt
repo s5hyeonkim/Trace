@@ -57,14 +57,20 @@ data class EssayGrade(
     val answerAwarded: Boolean,
 )
 
-/** 소단원 격자에서 학생에게 보이는 상태. */
+/** 소단원 격자에서 학생에게 보이는 풀이 상태. 어려움 표시는 여기 넣지 않는다. */
 @Serializable
 enum class StudentProblemStatus {
     NOT_ATTEMPTED,
     CORRECT,
     WRONG,
-    MARKED_DIFFICULT,
 }
+
+/** 풀이 상태와 어려움 표시. 행이 없으면 안 풂이고 어려움이 아니다. */
+@Serializable
+data class StudentProblemState(
+    val status: StudentProblemStatus,
+    val markedDifficult: Boolean,
+)
 
 @Serializable
 data class Question(
@@ -137,11 +143,13 @@ data class Question(
     fun gradeShort(answer: String): GradeResult {
         require(kind == QuestionKind.SHORT_ANSWER) { "gradeShort is for short answer: $id" }
         val correct = shortAnswer!!
+        val given = answer.filterNot { it.isWhitespace() }
+        val expected = correct.filterNot { it.isWhitespace() }
         return GradeResult(
             questionId = id,
             selectedIndex = -1,
             correctIndex = -1,
-            isCorrect = answer.trim() == correct,
+            isCorrect = given == expected,
         )
     }
 
