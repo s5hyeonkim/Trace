@@ -2,18 +2,44 @@ package kr.kotlines.trace.ui
 
 import androidx.compose.ui.graphics.Color
 
-/** Light & Shadow. HEX는 [docs/color.md]의 화면 근사. 화면 파일은 이 토큰만 쓴다. */
+/** Light & Shadow. HEX는 [docs/color.md]. 화면 파일은 이 토큰만 쓴다. */
 object TraceColors {
-    val surface = Color(0xFFF0EEE9)
-    val mist = Color(0xFFC7E2C8)
-    val sea = Color(0xFF79B5D8)
-    val gold = Color(0xFFD5CD94)
-    val brand = Color(0xFFA693AC)
-    val line = Color(0xFF999393)
-    val shadow = Color(0xFF756F6A)
-    val prime = Color(0xFF496275)
-    val ink = Color(0xFF716B67)
+    val cloudDancer = Color(0xFFF0EEE9)
+    val veiledVista = Color(0xFFC7E2C8)
+    val balticSea = Color(0xFF79B5D8)
+    val goldenMist = Color(0xFFD5CD94)
+    val quietViolet = Color(0xFFA693AC)
+    val cloudCover = Color(0xFF999393)
+    val hematite = Color(0xFF756F6A)
+    val blueFusion = Color(0xFF496275)
 
-    /** Quiet Violet 40% + Cloud Dancer 60%. 오답의 큰 글자 면. */
-    val brandWash = Color(0xFFD2CAD1)
+    val textPrimary = Color(0xFF3D3936)
+    val textSecondary = Color(0xFF5F5A56)
+    val textMuted = Color(0xFF6E6864)
+
+    val background = Color(0xFFF0EEE9)
+    val card = Color(0xFFFFFFFF)
+    val note = Color(0xFFFAF8F1)
+    val noteLine = Color(0xFFE5E1D6)
+
+    val border = Color(0xFFD6D2CC)
+    val divider = Color(0xFFE7E4DE)
+
+    val primary = Color(0xFF2D6A8F)
+    val primaryDark = Color(0xFF245677)
+    val primarySoft = Color(0xFFE3F0F7)
+    val chart = Color(0xFF79B5D8)
+    val cardDark = Color(0xFF496275)
+    val highlight = Color(0xFFD5CD94)
+
+    val correct = Color(0xFF3E6A4C)
+    val correctFill = Color(0xFFC7E2C8)
+    val correctSoft = Color(0xFFE3EFE3)
+
+    val wrong = Color(0xFF6E5876)
+    val wrongFill = Color(0xFFD2CAD1)
+    val wrongSoft = Color(0xFFEFEAF0)
+
+    val warning = Color(0xFF6E6128)
+    val warningSoft = Color(0xFFF3EFD6)
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -12,24 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
 import kr.kotlines.trace.data.InMemoryQuestionRepository
 import kr.kotlines.trace.data.InMemoryWrongNoteStore
@@ -42,12 +39,7 @@ import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
 
-private sealed interface Screen {
-    data object SubjectList : Screen
-    data class Solve(val subject: Subject) : Screen
-    data object WrongNotes : Screen
-}
-
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TraceApp(
     repository: QuestionRepository = remember {
@@ -57,148 +49,160 @@ fun TraceApp(
     },
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
 ) {
-    var screen by remember { mutableStateOf<Screen>(Screen.SubjectList) }
+    var nav by remember { mutableStateOf(TraceNavigation()) }
 
     TraceTheme {
-        when (val current = screen) {
-            Screen.SubjectList -> SubjectListScreen(
-                onSubjectClick = { screen = Screen.Solve(it) },
-                onWrongNotesClick = { screen = Screen.WrongNotes },
-            )
-            is Screen.Solve -> SolveScreen(
-                subject = current.subject,
-                questions = repository.questionsFor(current.subject.id),
-                onGraded = wrongNotes::record,
-                onBack = { screen = Screen.SubjectList },
-            )
-            Screen.WrongNotes -> WrongNoteScreen(
-                questions = wrongNotes.wrongQuestionIds().mapNotNull(repository::findById),
-                onBack = { screen = Screen.SubjectList },
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SubjectListScreen(
-    onSubjectClick: (Subject) -> Unit,
-    onWrongNotesClick: () -> Unit,
-) {
-    Scaffold(topBar = { TopAppBar(title = { Text("Trace") }) }) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(SubjectCatalog.all, key = { it.id }) { subject ->
-                TraceCard(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = subject.isAvailable) {
-                        onSubjectClick(subject)
-                    },
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(subject.name, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            if (subject.isAvailable) subject.units.joinToString(" · ") { it.name } else "준비 중",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+        BackHandler(enabled = !nav.showsTabBar) { nav = nav.back() }
+        val route = nav.route
+        Scaffold(
+            containerColor = TraceColors.background,
+            topBar = {
+                if (route is TraceRoute.Solve) {
+                    TraceTopBar(
+                        title = SubjectCatalog.find(route.subjectId)?.name ?: "풀이",
+                        onBack = { nav = nav.back() },
+                    )
+                }
+            },
+            bottomBar = {
+                if (nav.showsTabBar) {
+                    TraceTabBar(selected = nav.tab, onSelect = { nav = nav.select(it) })
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when {
+                    route is TraceRoute.Solve -> SolveScreen(
+                        subject = SubjectCatalog.find(route.subjectId),
+                        questions = repository.questionsFor(route.subjectId),
+                        onGraded = wrongNotes::record,
+                    )
+                    nav.tab == TraceTab.Home -> TabPlaceholder(TraceTab.Home.label)
+                    nav.tab == TraceTab.Exam -> SubjectListScreen(
+                        onSubjectClick = { nav = nav.push(TraceRoute.Solve(it.id)) },
+                    )
+                    nav.tab == TraceTab.Ai -> TabPlaceholder(TraceTab.Ai.label)
+                    nav.tab == TraceTab.WrongNotes -> WrongNoteScreen(
+                        questions = wrongNotes.wrongQuestionIds().mapNotNull(repository::findById),
+                    )
+                    nav.tab == TraceTab.My -> TabPlaceholder(TraceTab.My.label)
                 }
             }
-            item { TextButton(onClick = onWrongNotesClick) { Text("오답노트") } }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TabPlaceholder(title: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(title, style = TraceType.title2, color = TraceColors.textSecondary)
+    }
+}
+
+@Composable
+private fun SubjectListScreen(onSubjectClick: (Subject) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Text("시험지", style = TraceType.title2, color = TraceColors.textPrimary) }
+        items(SubjectCatalog.all, key = { it.id }) { subject ->
+            TraceCard(
+                modifier = Modifier.fillMaxWidth().clickable(enabled = subject.isAvailable) {
+                    onSubjectClick(subject)
+                },
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(subject.name, style = TraceType.title3, color = TraceColors.textPrimary)
+                    Text(
+                        if (subject.isAvailable) subject.units.joinToString(" · ") { it.name } else "준비 중",
+                        style = TraceType.body3,
+                        color = TraceColors.textSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SolveScreen(
-    subject: Subject,
+    subject: Subject?,
     questions: List<Question>,
     onGraded: (GradeResult) -> Unit,
-    onBack: () -> Unit,
 ) {
     var index by remember { mutableStateOf(0) }
     var selected by remember(index) { mutableStateOf<Int?>(null) }
     var result by remember(index) { mutableStateOf<GradeResult?>(null) }
     val question = questions.getOrNull(index)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(subject.name) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (question == null) {
-                Text("풀 문항이 없습니다.")
-            } else {
-                Text(question.prompt, style = MaterialTheme.typography.titleMedium)
-                question.choices.forEachIndexed { i, choice ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = result == null) { selected = i },
-                    ) {
-                        RadioButton(selected = selected == i, onClick = null)
-                        Text("${i + 1}. $choice", modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-                val graded = result
-                if (graded == null) {
-                    Button(
-                        enabled = selected != null,
-                        onClick = {
-                            val r = question.grade(selected!!)
-                            result = r
-                            onGraded(r)
-                        },
-                    ) { Text("채점") }
-                } else {
-                    GradeBanner(
-                        correct = graded.isCorrect,
-                        title = if (graded.isCorrect) "정답" else "오답 (정답: ${graded.correctIndex + 1}번)",
-                        detail = question.explanation,
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (subject == null || question == null) {
+            Text("풀 문항이 없습니다.", style = TraceType.body1, color = TraceColors.textPrimary)
+        } else {
+            Text(question.prompt, style = TraceType.title3, color = TraceColors.textPrimary)
+            question.choices.forEachIndexed { i, choice ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = result == null) { selected = i },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected == i, onClick = null)
+                    Text(
+                        "${i + 1}. $choice",
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = TraceType.body1,
+                        color = TraceColors.textPrimary,
                     )
-                    if (index < questions.lastIndex) {
-                        Button(onClick = { index += 1 }) { Text("다음 문항") }
-                    }
+                }
+            }
+            val graded = result
+            if (graded == null) {
+                TraceButton(
+                    text = "채점",
+                    enabled = selected != null,
+                    size = TraceButtonSize.Large,
+                    onClick = {
+                        val gradedResult = question.grade(selected!!)
+                        result = gradedResult
+                        onGraded(gradedResult)
+                    },
+                )
+            } else {
+                GradeBanner(
+                    correct = graded.isCorrect,
+                    title = if (graded.isCorrect) "정답" else "오답 (정답: ${graded.correctIndex + 1}번)",
+                    detail = question.explanation,
+                )
+                if (index < questions.lastIndex) {
+                    TraceButton(
+                        text = "다음 문항",
+                        size = TraceButtonSize.Medium,
+                        onClick = { index += 1 },
+                    )
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WrongNoteScreen(
-    questions: List<Question>,
-    onBack: () -> Unit,
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("오답노트") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (questions.isEmpty()) {
-                item { Text("틀린 문항이 없습니다.") }
-            } else {
-                items(questions, key = { it.id }) { q ->
-                    TraceCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(q.prompt)
-                            Text(q.explanation, style = MaterialTheme.typography.bodySmall)
-                        }
+private fun WrongNoteScreen(questions: List<Question>) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Text("오답노트", style = TraceType.title2, color = TraceColors.textPrimary) }
+        if (questions.isEmpty()) {
+            item { Text("틀린 문항이 없습니다.", style = TraceType.body2, color = TraceColors.textSecondary) }
+        } else {
+            items(questions, key = { it.id }) { question ->
+                TraceCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(question.prompt, style = TraceType.body1, color = TraceColors.textPrimary)
+                        Text(question.explanation, style = TraceType.body3, color = TraceColors.textSecondary)
                     }
                 }
             }
@@ -213,8 +217,8 @@ private fun TraceCard(
 ) {
     OutlinedCard(
         modifier = modifier,
-        colors = CardDefaults.outlinedCardColors(containerColor = TraceColors.surface),
-        border = BorderStroke(1.dp, TraceColors.line),
+        colors = CardDefaults.outlinedCardColors(containerColor = TraceColors.card),
+        border = BorderStroke(1.dp, TraceColors.border),
         content = content,
     )
 }
@@ -226,12 +230,13 @@ private fun GradeBanner(correct: Boolean, title: String, detail: String) {
             title,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (correct) TraceColors.mist else TraceColors.brandWash)
+                .background(if (correct) TraceColors.correctFill else TraceColors.wrongFill)
                 .padding(16.dp),
-            color = TraceColors.ink,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            style = TraceType.title1,
+            color = TraceColors.textPrimary,
         )
-        if (detail.isNotBlank()) Text(detail, color = TraceColors.ink)
+        if (detail.isNotBlank()) {
+            Text(detail, style = TraceType.body2, color = TraceColors.textPrimary)
+        }
     }
 }
