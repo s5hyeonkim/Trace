@@ -2,6 +2,7 @@ package kr.kotlines.trace
 
 import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.ShortAnswerMatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,9 +34,28 @@ class ProblemModelTest {
     @Test
     fun shortAnswerAndEssayGradesDoNotCarryTheIntent() {
         val short = SampleQuestions.all.first { it.kind == QuestionKind.SHORT_ANSWER }
+        assertEquals(ShortAnswerMatch.VALUE, short.shortAnswerMatch)
         assertTrue(short.gradeShort(" 4 ").isCorrect)
-        assertTrue(short.copy(shortAnswer = "1/2").gradeShort("1 / 2").isCorrect)
         assertFalse(short.gradeShort("5").isCorrect)
+
+        val value = short.copy(shortAnswer = "1/2")
+        assertTrue(value.gradeShort("1 / 2").isCorrect)
+        assertTrue(value.gradeShort("0.5").isCorrect)
+        assertTrue(value.gradeShort("2/4").isCorrect)
+        assertFalse(value.gradeShort("1/3").isCorrect)
+
+        val form = short.copy(shortAnswer = "1/2", shortAnswerMatch = ShortAnswerMatch.FORM)
+        assertTrue(form.gradeShort("1 / 2").isCorrect)
+        assertFalse(form.gradeShort("2/4").isCorrect)
+        assertFalse(form.gradeShort("0.5").isCorrect)
+
+        val radical = short.copy(
+            shortAnswer = "√2/2",
+            acceptedAnswers = listOf("(√2)/2"),
+        )
+        assertTrue(radical.gradeShort("√2/2").isCorrect)
+        assertTrue(radical.gradeShort("( √2 ) / 2").isCorrect)
+        assertFalse(radical.gradeShort("0.707").isCorrect)
 
         val essay = SampleQuestions.all.first { it.kind == QuestionKind.ESSAY }
         val oneStep = essay.gradeEssay(answerCorrect = true, metCriteria = setOf(1))

@@ -15,6 +15,7 @@ import kr.kotlines.trace.domain.ExplanationStep
 import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.ShortAnswerMatch
 import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.Subunit
@@ -156,6 +157,8 @@ data class QuestionEntity(
     val choices: String,
     val answerIndex: Int?,
     val shortAnswer: String?,
+    val shortAnswerMatch: String,
+    val acceptedAnswers: String,
     val essayRubric: String?,
     val intent: String,
     val steps: String,
@@ -181,6 +184,8 @@ internal fun Question.toEntity(): QuestionEntity = QuestionEntity(
     choices = Json.encodeToString(choiceList, choices),
     answerIndex = answerIndex,
     shortAnswer = shortAnswer,
+    shortAnswerMatch = shortAnswerMatch.name,
+    acceptedAnswers = Json.encodeToString(choiceList, acceptedAnswers),
     essayRubric = essayRubric?.let { rubricJson.encodeToString(EssayRubric.serializer(), it) },
     intent = intent,
     steps = Json.encodeToString(stepList, steps),
@@ -201,6 +206,8 @@ internal fun QuestionEntity.toDomain(): Question = Question(
     choices = Json.decodeFromString(choiceList, choices),
     answerIndex = answerIndex,
     shortAnswer = shortAnswer,
+    shortAnswerMatch = ShortAnswerMatch.valueOf(shortAnswerMatch),
+    acceptedAnswers = Json.decodeFromString(choiceList, acceptedAnswers),
     essayRubric = essayRubric?.let { rubricJson.decodeFromString(EssayRubric.serializer(), it) },
     intent = intent,
     steps = Json.decodeFromString(stepList, steps),

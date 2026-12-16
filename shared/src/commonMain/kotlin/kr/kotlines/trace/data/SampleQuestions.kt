@@ -8,6 +8,7 @@ import kr.kotlines.trace.domain.ExplanationStep
 import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.ShortAnswerMatch
 import kr.kotlines.trace.domain.Subunit
 import kr.kotlines.trace.domain.SubjectCatalog
 
@@ -141,6 +142,7 @@ object SampleQuestions {
             points = 4,
             prompt = "함수 f(x) = x² + 2x 에 대하여 f'(1) 의 값을 적으시오.",
             shortAnswer = "4",
+            shortAnswerMatch = ShortAnswerMatch.VALUE,
             intent = "같은 기반 문제의 답을 객관식 없이 적는다.",
             steps = listOf(ExplanationStep(1, "f'(1) = 4 이다.")),
             contentTier = ContentTier.CONTENT_PUBLIC,

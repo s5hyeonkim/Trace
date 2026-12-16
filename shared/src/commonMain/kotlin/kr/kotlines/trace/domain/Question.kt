@@ -15,6 +15,16 @@ enum class QuestionKind {
     ESSAY,
 }
 
+/** 주관식 답을 어떻게 비교할지. 기본은 값 비교다. */
+@Serializable
+enum class ShortAnswerMatch {
+    /** 정수·분수·소수를 같은 수로 본다. 1/2, 0.5, 2/4. */
+    VALUE,
+
+    /** 공백을 지운 글자가 같아야 한다. 기약분수, 유리화. */
+    FORM,
+}
+
 /** 해설 화면에서 한 줄씩 재생하는 단계. 손글씨 획은 두지 않는다. */
 @Serializable
 data class ExplanationStep(
@@ -92,6 +102,10 @@ data class Question(
     val choices: List<String> = emptyList(),
     val answerIndex: Int? = null,
     val shortAnswer: String? = null,
+    /** 주관식 비교. 값 비교가 기본이고, 꼴을 요구하면 형태 비교다. */
+    val shortAnswerMatch: ShortAnswerMatch = ShortAnswerMatch.VALUE,
+    /** 같은 답의 다른 표기. √, π의 값 비교는 이 목록으로 받는다. */
+    val acceptedAnswers: List<String> = emptyList(),
     val essayRubric: EssayRubric? = null,
     /** 해설 화면에서만 보여 준다. */
     val intent: String,
@@ -112,16 +126,23 @@ data class Question(
                 require(answerIndex in choices.indices) { "answerIndex out of range: $id" }
                 require(points in CHOICE_POINTS) { "choice points are 2, 3, or 4: $id" }
                 require(shortAnswer == null && essayRubric == null) { "choice has no short answer or rubric: $id" }
+                require(shortAnswerMatch == ShortAnswerMatch.VALUE && acceptedAnswers.isEmpty()) {
+                    "choice has no short-answer match: $id"
+                }
             }
             QuestionKind.SHORT_ANSWER -> {
                 require(choices.isEmpty() && answerIndex == null) { "short answer has no choices: $id" }
                 require(!shortAnswer.isNullOrBlank()) { "short answer must not be blank: $id" }
                 require(points in CHOICE_POINTS) { "short answer points are 2, 3, or 4: $id" }
                 require(essayRubric == null) { "short answer has no rubric: $id" }
+                require(acceptedAnswers.all { it.isNotBlank() }) { "accepted answer must not be blank: $id" }
             }
             QuestionKind.ESSAY -> {
                 require(choices.isEmpty() && answerIndex == null && shortAnswer == null) {
                     "essay has no choices or short answer: $id"
+                }
+                require(shortAnswerMatch == ShortAnswerMatch.VALUE && acceptedAnswers.isEmpty()) {
+                    "essay has no short-answer match: $id"
                 }
                 val rubric = requireNotNull(essayRubric) { "essay needs a rubric: $id" }
                 require(points == rubric.maxPoints) { "essay points follow the rubric: $id" }
@@ -142,14 +163,17 @@ data class Question(
 
     fun gradeShort(answer: String): GradeResult {
         require(kind == QuestionKind.SHORT_ANSWER) { "gradeShort is for short answer: $id" }
-        val correct = shortAnswer!!
-        val given = answer.filterNot { it.isWhitespace() }
-        val expected = correct.filterNot { it.isWhitespace() }
+        val targets = listOf(shortAnswer!!) + acceptedAnswers
+        val given = answer.withoutSpaces()
+        val correct = when (shortAnswerMatch) {
+            ShortAnswerMatch.FORM -> targets.any { it.withoutSpaces() == given }
+            ShortAnswerMatch.VALUE -> matchesShortValue(given, targets)
+        }
         return GradeResult(
             questionId = id,
             selectedIndex = -1,
             correctIndex = -1,
-            isCorrect = given == expected,
+            isCorrect = correct,
         )
     }
 
@@ -171,6 +195,76 @@ data class Question(
     companion object {
         private val CHOICE_POINTS = setOf(2, 3, 4)
     }
+}
+
+private fun String.withoutSpaces(): String = filterNot { it.isWhitespace() }
+
+/** 정수·소수·분수만 수로 본다. √, π는 글자 비교로 남긴다. */
+private fun matchesShortValue(given: String, targets: List<String>): Boolean {
+    val givenNumber = parseRational(given)
+    if (givenNumber != null && targets.any { parseRational(it) == givenNumber }) return true
+    return targets.any { it.withoutSpaces() == given }
+}
+
+private data class Rational(val numerator: Long, val denominator: Long)
+
+private fun parseRational(raw: String): Rational? {
+    val text = raw.withoutSpaces()
+    if (text.isEmpty()) return null
+    val slash = text.indexOf('/')
+    if (slash >= 0) {
+        if (text.indexOf('/', slash + 1) >= 0) return null
+        val numerator = text.substring(0, slash).toLongOrNull() ?: return null
+        val denominator = text.substring(slash + 1).toLongOrNull() ?: return null
+        return reduce(numerator, denominator)
+    }
+    if (text.count { it == '.' } > 1) return null
+    if ('.' !in text) return reduce(text.toLongOrNull() ?: return null, 1)
+    val negative = text.startsWith('-')
+    val body = text.removePrefix("-").removePrefix("+")
+    val parts = body.split('.')
+    if (parts.size != 2) return null
+    if (parts.any { part -> part.any { !it.isDigit() } }) return null
+    if (parts[0].isEmpty() && parts[1].isEmpty()) return null
+    val whole = parts[0].ifEmpty { "0" }.toLongOrNull() ?: return null
+    val fraction = parts[1]
+    var denominator = 1L
+    repeat(fraction.length) {
+        if (denominator > Long.MAX_VALUE / 10) return null
+        denominator *= 10
+    }
+    val fractionValue = fraction.ifEmpty { "0" }.toLongOrNull() ?: return null
+    if (whole > Long.MAX_VALUE / denominator) return null
+    val magnitude = whole * denominator + fractionValue
+    if (magnitude < 0) return null
+    return reduce(if (negative) -magnitude else magnitude, denominator)
+}
+
+private fun reduce(numerator: Long, denominator: Long): Rational? {
+    if (denominator == 0L) return null
+    val numeratorAbs = absLong(numerator) ?: return null
+    val denominatorAbs = absLong(denominator) ?: return null
+    val divisor = gcd(numeratorAbs, denominatorAbs)
+    val negative = (numerator < 0) xor (denominator < 0)
+    val reduced = numeratorAbs / divisor
+    return Rational(if (negative) -reduced else reduced, denominatorAbs / divisor)
+}
+
+private fun gcd(a: Long, b: Long): Long {
+    var x = a
+    var y = b
+    while (y != 0L) {
+        val remainder = x % y
+        x = y
+        y = remainder
+    }
+    return x
+}
+
+private fun absLong(value: Long): Long? = when {
+    value == Long.MIN_VALUE -> null
+    value < 0 -> -value
+    else -> value
 }
 
 @Serializable
