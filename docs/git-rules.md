@@ -12,7 +12,7 @@
 
 ## 브랜치 네이밍
 
-형식: `<type>/<short-kebab-description>`
+형식: `<type>/<이슈 번호>-<short-kebab-description>`
 
 | type | 용도 |
 | --- | --- |
@@ -21,7 +21,11 @@
 | `chore/` | 도구·문서·빌드·잡무 (기능 변경 없음) |
 | `design/` | UI·스펙·Figma 등 디자인/명세만 (앱 런타임 코드 변경 없음) |
 
-예: `feature/wrong-note-persist`, `fix/exam-ref-https`, `chore/git-rules`, `design/homework-submit-flow`
+예: `feature/45-problem-model`, `chore/46-remove-exam-refs`, `fix/52-exam-timer-reset`, `design/60-homework-submit-flow`
+
+- 이슈 번호는 그 브랜치가 닫을 하위 이슈 번호다(PR 본문의 `closes #번호`와 같다).
+- 이슈 없이 시작하지 않는다. 작은 수정이라도 이슈를 먼저 만들고 그 번호로 브랜치를 만든다.
+- 이 규칙 전에 만든 브랜치(`feature/answer-credit-repository` 등)는 이름을 바꾸지 않는다.
 
 ## 클라이언트 + 백엔드
 
