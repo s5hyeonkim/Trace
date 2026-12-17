@@ -31,10 +31,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -48,6 +46,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
 
 /** 로그인 화면에서 여는 문서. 문서 화면은 아직 없어 누르면 [LoginScreen]의 onOpenDocument만 부른다. */
 enum class LegalDocument {
@@ -56,7 +60,7 @@ enum class LegalDocument {
     OverseasTransfer,
 }
 
-/** 시안 "로그인". 위쪽은 로고와 노트 카드, 아래쪽은 동의 3개와 로그인 버튼 3개. */
+/** 시안 "로그인". 위쪽은 로고, 큰 문구, How와 Why, 뒤에 풀이 길 무늬. 아래쪽은 동의 3개와 로그인 버튼 3개. */
 @Composable
 fun LoginScreen(
     ageConfirmed: Boolean,
@@ -69,30 +73,34 @@ fun LoginScreen(
     onOpenDocument: (LegalDocument) -> Unit = {},
 ) {
     val canLogin = ageConfirmed && termsAccepted
+    // 위아래 여백은 Scaffold가 넣는 안전 영역(상태 표시줄, 카메라, 홈 바, 내비게이션 바) 위에 더한다.
     Scaffold(containerColor = TraceColors.card) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-        ) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            PathMotif()
+            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(top = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TraceLogo(size = 48.dp)
-                        Spacer(Modifier.width(14.dp))
+                        TraceLogo(size = 32.dp)
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            buildAnnotatedString {
-                                append("풀이 과정을 ")
-                                withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
-                            },
+                            "Trace",
                             style = TraceType.title1,
+                            letterSpacing = (-0.03).em,
                             color = TraceColors.textPrimary,
                         )
                     }
+                    Text(
+                        buildAnnotatedString {
+                            append("풀이 과정을\n")
+                            withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
+                        },
+                        style = TraceType.display,
+                        letterSpacing = (-0.02).em,
+                        color = TraceColors.textPrimary,
+                    )
                     Text(
                         buildAnnotatedString {
                             val key = SpanStyle(color = TraceColors.primary, fontWeight = FontWeight.Bold)
@@ -105,113 +113,78 @@ fun LoginScreen(
                         color = TraceColors.textSecondary,
                     )
                 }
-                NoteCard()
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ConsentBox(
-                    ageConfirmed = ageConfirmed,
-                    termsAccepted = termsAccepted,
-                    overseasTransferConsent = overseasTransferConsent,
-                    onAgeConfirmed = onAgeConfirmed,
-                    onTermsAccepted = onTermsAccepted,
-                    onOverseasTransferConsent = onOverseasTransferConsent,
-                    onOpenDocument = onOpenDocument,
-                )
-                SignInButton(
-                    text = "카카오로 시작하기",
-                    container = TraceColors.kakaoYellow,
-                    content = TraceColors.kakaoLabel,
-                    enabled = canLogin,
-                    onClick = { onProvider(AuthProvider.Kakao) },
-                )
-                SignInButton(
-                    text = "Google로 계속하기",
-                    container = TraceColors.googleFill,
-                    content = TraceColors.googleLabel,
-                    border = TraceColors.googleBorder,
-                    enabled = canLogin,
-                    onClick = { onProvider(AuthProvider.Google) },
-                )
-                SignInButton(
-                    text = "Apple로 계속하기",
-                    container = TraceColors.appleBlack,
-                    content = TraceColors.appleLabel,
-                    enabled = canLogin,
-                    onClick = { onProvider(AuthProvider.Apple) },
-                )
-                Text(
-                    "Trace는 만 14세 이상만 가입할 수 있어요.",
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    style = TraceType.caption2,
-                    color = TraceColors.textMuted,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
-}
-
-/** 노트 줄 위에 손글씨 일차함수와 그 그래프. 장식이다. */
-@Composable
-private fun NoteCard() {
-    val lineColor = TraceColors.noteLine
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(TraceColors.note)
-            .drawBehind {
-                val gap = 36.dp.toPx()
-                var y = 0f
-                while (y < size.height) {
-                    drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                    y += gap
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ConsentBox(
+                        ageConfirmed = ageConfirmed,
+                        termsAccepted = termsAccepted,
+                        overseasTransferConsent = overseasTransferConsent,
+                        onAgeConfirmed = onAgeConfirmed,
+                        onTermsAccepted = onTermsAccepted,
+                        onOverseasTransferConsent = onOverseasTransferConsent,
+                        onOpenDocument = onOpenDocument,
+                    )
+                    SignInButton(
+                        text = "카카오로 시작하기",
+                        container = TraceColors.kakaoYellow,
+                        content = TraceColors.kakaoLabel,
+                        enabled = canLogin,
+                        onClick = { onProvider(AuthProvider.Kakao) },
+                    )
+                    SignInButton(
+                        text = "Google로 계속하기",
+                        container = TraceColors.googleFill,
+                        content = TraceColors.googleLabel,
+                        border = TraceColors.googleBorder,
+                        enabled = canLogin,
+                        onClick = { onProvider(AuthProvider.Google) },
+                    )
+                    SignInButton(
+                        text = "Apple로 계속하기",
+                        container = TraceColors.appleBlack,
+                        content = TraceColors.appleLabel,
+                        enabled = canLogin,
+                        onClick = { onProvider(AuthProvider.Apple) },
+                    )
+                    Text(
+                        "Trace는 만 14세 이상만 가입할 수 있어요.",
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        style = TraceType.caption2,
+                        color = TraceColors.textMuted,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-            },
-    ) {
-        Column(
-            Modifier.align(Alignment.CenterStart).padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("f(x) = 2x + 3", style = TraceType.handDisplay, color = TraceColors.cardDark)
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(background = TraceColors.highlight)) { append("f(4) = 11") }
-                },
-                style = TraceType.handDisplay,
-                color = TraceColors.cardDark,
-            )
+            }
         }
-        FunctionGraph(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 40.dp, end = 20.dp)
-                .size(120.dp),
-        )
     }
 }
 
 /**
- * y = 2x + 3 그래프와 x = 4일 때의 점. 120 × 120 격자에서
- * x 0~6은 16~112, y 0~15는 104~8로 옮긴다.
+ * 로고 속 꺾인 풀이 길과 끝점을 10배로 키워 아주 연하게 깐 배경 무늬. 장식이다.
+ * 시안의 48 격자를 480 크기로 그대로 옮긴다.
  */
 @Composable
-private fun FunctionGraph(modifier: Modifier = Modifier) {
-    val axis = TraceColors.cloudCover
-    val line = TraceColors.primary
-    Canvas(modifier) {
-        val u = size.minDimension / 120f
-        fun p(x: Float, y: Float) = Offset(x * u, y * u)
-        val thin = 1.5.dp.toPx()
-        drawLine(axis, p(16f, 112f), p(16f, 8f), strokeWidth = thin, cap = StrokeCap.Round)
-        drawLine(axis, p(8f, 104f), p(116f, 104f), strokeWidth = thin, cap = StrokeCap.Round)
-        val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        drawLine(axis, p(80f, 33.6f), p(80f, 104f), strokeWidth = thin, pathEffect = dash)
-        drawLine(axis, p(80f, 33.6f), p(16f, 33.6f), strokeWidth = thin, pathEffect = dash)
-        drawLine(line, p(16f, 84.8f), p(112f, 8f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(line, radius = 5.dp.toPx(), center = p(80f, 33.6f))
+private fun PathMotif() {
+    val color = TraceColors.primarySoft
+    Canvas(
+        Modifier
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
+            .offset(x = (-36).dp, y = (-16).dp)
+            .requiredSize(480.dp),
+    ) {
+        val u = size.minDimension / 48f
+        val path = Path().apply {
+            moveTo(11f * u, 34f * u)
+            lineTo(20f * u, 25f * u)
+            lineTo(27f * u, 31f * u)
+            lineTo(37f * u, 16f * u)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 3.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        drawCircle(color, radius = 3.4f * u, center = Offset(37f * u, 16f * u))
     }
 }
 
