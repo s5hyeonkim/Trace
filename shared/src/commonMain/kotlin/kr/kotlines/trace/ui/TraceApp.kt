@@ -57,8 +57,12 @@ fun TraceApp(
             BackHandler(enabled = auth.step != AuthStep.Login) { auth = auth.back() }
             when (auth.step) {
                 AuthStep.Login -> LoginScreen(
-                    consent = auth.overseasTransferConsent,
-                    onConsentChange = { auth = auth.setOverseasTransferConsent(it) },
+                    ageConfirmed = auth.ageConfirmed,
+                    termsAccepted = auth.termsAccepted,
+                    overseasTransferConsent = auth.overseasTransferConsent,
+                    onAgeConfirmed = { auth = auth.setAgeConfirmed(it) },
+                    onTermsAccepted = { auth = auth.setTermsAccepted(it) },
+                    onOverseasTransferConsent = { auth = auth.setOverseasTransferConsent(it) },
                     onProvider = { auth = auth.chooseProvider(it) },
                 )
                 AuthStep.Grade -> GradeScreen(
