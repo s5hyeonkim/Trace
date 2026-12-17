@@ -20,14 +20,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,15 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -66,6 +57,9 @@ import androidx.compose.ui.semantics.semantics
 import kr.kotlines.trace.resources.Res
 import kr.kotlines.trace.resources.google_g
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.unit.Dp
 
 /** 로그인 화면에서 여는 문서. 문서 화면은 아직 없어 누르면 [LoginScreen]의 onOpenDocument만 부른다. */
 enum class LegalDocument {
@@ -221,6 +215,10 @@ private fun PathMotif() {
     }
 }
 
+/**
+ * 동의 묶음. 맨 위 "모두 동의하기"가 세 항목을 한 번에 켜고 끈다(선택 항목 포함).
+ * 항목마다 필수/선택 필, 문서는 오른쪽 링크로 연다.
+ */
 @Composable
 private fun ConsentBox(
     ageConfirmed: Boolean,
@@ -232,87 +230,127 @@ private fun ConsentBox(
     onOpenDocument: (LegalDocument) -> Unit,
     showError: Boolean,
 ) {
-    val link = TextLinkStyles(
-        style = SpanStyle(color = TraceColors.primary, textDecoration = TextDecoration.Underline),
-    )
-    fun AnnotatedString.Builder.doc(text: String, document: LegalDocument) {
-        withLink(LinkAnnotation.Clickable(document.name, link) { onOpenDocument(document) }) { append(text) }
-    }
-    val required = SpanStyle(color = TraceColors.wrong)
-    val optional = SpanStyle(color = TraceColors.textMuted)
-
+    val all = ageConfirmed && termsAccepted && overseasTransferConsent
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .background(TraceColors.background)
-            .then(
-                if (showError) Modifier.border(1.5.dp, TraceColors.wrong, RoundedCornerShape(14.dp)) else Modifier,
-            )
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .then(if (showError) Modifier.border(1.5.dp, TraceColors.wrong, shape) else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
     ) {
-        ConsentRow(
-            checked = ageConfirmed,
-            onChange = onAgeConfirmed,
-            label = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("만 14세 이상입니다") }
-                append(" ")
-                withStyle(required) { append("(필수)") }
-            },
-        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(value = all, role = Role.Checkbox) { on ->
+                    onAgeConfirmed(on)
+                    onTermsAccepted(on)
+                    onOverseasTransferConsent(on)
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (all) TraceColors.primary else TraceColors.card)
+                    .border(1.5.dp, if (all) TraceColors.primary else TraceColors.border, RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CheckMark(color = if (all) TraceColors.card else TraceColors.border, size = 16.dp)
+            }
+            Text("모두 동의하기", style = TraceType.body2, fontWeight = FontWeight.ExtraBold, color = TraceColors.textPrimary)
+        }
         HorizontalDivider(color = TraceColors.border)
-        ConsentRow(
-            checked = termsAccepted,
-            onChange = onTermsAccepted,
-            label = buildAnnotatedString {
-                doc("이용약관", LegalDocument.Terms)
-                append("과 ")
-                doc("개인정보 처리방침", LegalDocument.Privacy)
-                append(" 동의 ")
-                withStyle(required) { append("(필수)") }
-            },
-        )
-        HorizontalDivider(color = TraceColors.border)
-        ConsentRow(
-            checked = overseasTransferConsent,
-            onChange = onOverseasTransferConsent,
-            label = buildAnnotatedString {
-                append("AI 기능을 위한 ")
-                doc("개인정보 국외 이전", LegalDocument.OverseasTransfer)
-                append(" 동의 ")
-                withStyle(optional) { append("(선택)") }
-            },
-        )
+        ConsentRow(ageConfirmed, onAgeConfirmed, required = true, label = "만 14세 이상이에요")
+        ConsentRow(termsAccepted, onTermsAccepted, required = true, label = "이용약관과 개인정보 처리방침에 동의해요") {
+            DocLink("약관") { onOpenDocument(LegalDocument.Terms) }
+            DocLink("처리방침") { onOpenDocument(LegalDocument.Privacy) }
+        }
+        ConsentRow(overseasTransferConsent, onOverseasTransferConsent, required = false, label = "AI 기능을 위한 개인정보 국외 이전") {
+            DocLink("보기", chevron = true) { onOpenDocument(LegalDocument.OverseasTransfer) }
+        }
     }
 }
 
-/** 줄 전체를 눌러도 체크가 바뀐다. 문서 링크를 누르면 체크는 그대로 두고 문서만 연다. */
+/** 줄 전체를 눌러 체크. 오른쪽 문서 링크는 체크를 바꾸지 않고 문서만 연다. */
 @Composable
 private fun ConsentRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
-    label: AnnotatedString,
+    required: Boolean,
+    label: String,
+    links: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = null,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = TraceColors.primary,
-                    uncheckedColor = TraceColors.textMuted,
-                    checkmarkColor = TraceColors.card,
-                ),
-            )
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 44.dp)
+                .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CheckMark(color = if (checked) TraceColors.primary else TraceColors.border, size = 20.dp)
+            ConsentPill(required)
+            Text(label, style = TraceType.body3, color = TraceColors.textPrimary)
         }
-        Text(label, style = TraceType.body3, color = TraceColors.textPrimary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = links)
+    }
+}
+
+@Composable
+private fun ConsentPill(required: Boolean) {
+    Text(
+        if (required) "필수" else "선택",
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (required) TraceColors.wrongSoft else TraceColors.divider)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        style = TraceType.micro,
+        fontWeight = FontWeight.Bold,
+        color = if (required) TraceColors.wrong else TraceColors.textMuted,
+    )
+}
+
+@Composable
+private fun DocLink(text: String, chevron: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = TraceType.caption1, color = TraceColors.textMuted)
+        if (chevron) {
+            Canvas(Modifier.size(14.dp)) {
+                val u = size.minDimension / 24f
+                val path = Path().apply {
+                    moveTo(9f * u, 6f * u)
+                    lineTo(15f * u, 12f * u)
+                    lineTo(9f * u, 18f * u)
+                }
+                drawPath(path, TraceColors.textMuted, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+/** 체크 표시(채우지 않은 선). 24 격자. */
+@Composable
+private fun CheckMark(color: Color, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.minDimension / 24f
+        val path = Path().apply {
+            moveTo(6f * u, 12.5f * u)
+            lineTo(10f * u, 16.5f * u)
+            lineTo(18f * u, 7.5f * u)
+        }
+        drawPath(path, color, style = Stroke(2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
