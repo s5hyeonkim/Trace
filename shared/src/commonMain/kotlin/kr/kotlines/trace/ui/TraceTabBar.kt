@@ -24,12 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * 흰 바탕, 위 테두리, 탭 높이 64. 아이콘은 색만 바꾸고 채우지 않는다.
- * 아래는 기기 하단 높이(홈 바, 내비게이션 바)에 [TabBarBottomGap]을 더해 비운다.
- * 기기 하단 높이가 0이면 [TabBarBottomGap]만 둔다.
+ * 아래는 기기 하단 높이(홈 인디케이터, 내비게이션 바)에 [TabBarBottomGap]을 더해 비운다.
+ * Android만 8을 더하고, iOS는 기기 하단 높이만 비운다.
  */
 @Composable
 fun TraceTabBar(
@@ -88,5 +89,8 @@ fun TraceTabBar(
     }
 }
 
-/** 탭 라벨과 기기 하단 바(제스처 바, 홈 인디케이터) 사이 여백. */
-val TabBarBottomGap = 8.dp
+/**
+ * 탭 라벨과 기기 하단 바 사이에 더 두는 여백.
+ * Android는 뒤로·홈 바(제스처 바, 버튼 3개) 위로 8을 더 띄우고, iOS는 홈 인디케이터 높이만 비우고 더하지 않는다.
+ */
+expect val TabBarBottomGap: Dp
