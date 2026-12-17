@@ -34,10 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -147,11 +145,10 @@ fun LoginScreen(
     }
 }
 
-/** 노트 줄 위에 손글씨 풀이 두 줄과 점선 풀이 길. 장식이라 읽기 도구에는 숨긴다. */
+/** 노트 줄 위에 손글씨 일차함수와 그 그래프. 장식이다. */
 @Composable
 private fun NoteCard() {
     val lineColor = TraceColors.noteLine
-    val pathColor = TraceColors.primary
     Box(
         Modifier
             .fillMaxWidth()
@@ -171,41 +168,43 @@ private fun NoteCard() {
             Modifier.align(Alignment.CenterStart).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("2x + 3 = 11", style = TraceType.handDisplay, color = TraceColors.cardDark)
+            Text("f(x) = 2x + 3", style = TraceType.handDisplay, color = TraceColors.cardDark)
             Text(
                 buildAnnotatedString {
-                    append("2x = 8 → ")
-                    withStyle(SpanStyle(background = TraceColors.highlight)) { append("x = 4") }
+                    withStyle(SpanStyle(background = TraceColors.highlight)) { append("f(4) = 11") }
                 },
                 style = TraceType.handDisplay,
                 color = TraceColors.cardDark,
             )
         }
-        Canvas(
+        FunctionGraph(
             Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 18.dp)
-                .size(width = 180.dp, height = 40.dp),
-        ) {
-            val sx = size.width / 180f
-            val sy = size.height / 40f
-            val path = Path().apply {
-                moveTo(4f * sx, 30f * sy)
-                cubicTo(40f * sx, 4f * sy, 70f * sx, 4f * sy, 92f * sx, 20f * sy)
-                // SVG의 S는 앞 곡선의 두 번째 조절점을 끝점 기준으로 뒤집은 점을 첫 조절점으로 쓴다.
-                cubicTo(114f * sx, 36f * sy, 150f * sx, 38f * sy, 176f * sx, 8f * sy)
-            }
-            drawPath(
-                path = path,
-                color = pathColor,
-                style = Stroke(
-                    width = 3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
-                ),
-            )
-            drawCircle(pathColor, radius = 5.dp.toPx(), center = Offset(176f * sx, 8f * sy))
-        }
+                .align(Alignment.TopEnd)
+                .padding(top = 40.dp, end = 20.dp)
+                .size(120.dp),
+        )
+    }
+}
+
+/**
+ * y = 2x + 3 그래프와 x = 4일 때의 점. 120 × 120 격자에서
+ * x 0~6은 16~112, y 0~15는 104~8로 옮긴다.
+ */
+@Composable
+private fun FunctionGraph(modifier: Modifier = Modifier) {
+    val axis = TraceColors.cloudCover
+    val line = TraceColors.primary
+    Canvas(modifier) {
+        val u = size.minDimension / 120f
+        fun p(x: Float, y: Float) = Offset(x * u, y * u)
+        val thin = 1.5.dp.toPx()
+        drawLine(axis, p(16f, 112f), p(16f, 8f), strokeWidth = thin, cap = StrokeCap.Round)
+        drawLine(axis, p(8f, 104f), p(116f, 104f), strokeWidth = thin, cap = StrokeCap.Round)
+        val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+        drawLine(axis, p(80f, 33.6f), p(80f, 104f), strokeWidth = thin, pathEffect = dash)
+        drawLine(axis, p(80f, 33.6f), p(16f, 33.6f), strokeWidth = thin, pathEffect = dash)
+        drawLine(line, p(16f, 84.8f), p(112f, 8f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(line, radius = 5.dp.toPx(), center = p(80f, 33.6f))
     }
 }
 
