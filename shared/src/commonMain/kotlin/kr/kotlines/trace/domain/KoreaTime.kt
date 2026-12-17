@@ -19,7 +19,13 @@ object KoreaTime {
 
     fun day(epochMillis: Long): String {
         val (year, month, day) = civil(epochDay(epochMillis))
-        return "%04d-%02d-%02d".format(year, month, day)
+        return buildString {
+            append(year.toString().padStart(4, '0'))
+            append('-')
+            append(month.toString().padStart(2, '0'))
+            append('-')
+            append(day.toString().padStart(2, '0'))
+        }
     }
 
     fun previousDay(day: String): String = day(startOfLabeledDay(day) - DAY_MILLIS)

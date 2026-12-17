@@ -1,5 +1,7 @@
 package kr.kotlines.trace.ui
 
+import kr.kotlines.trace.domain.Question
+
 /** 하단 탭. AI는 plan이 없어도 항상 있다. */
 enum class TraceTab(val label: String) {
     Home("홈"),
@@ -12,7 +14,19 @@ enum class TraceTab(val label: String) {
 /** 탭 안의 화면. 루트가 아니면 탭 바를 숨긴다. */
 sealed interface TraceRoute {
     data object Root : TraceRoute
-    data class Solve(val subjectId: String) : TraceRoute
+
+    /** 단원이나 문항을 지정하면 그 풀이부터 연다. 없으면 과목 전체의 첫 문항이다. */
+    data class Solve(
+        val subjectId: String,
+        val unitId: String? = null,
+        val questionId: String? = null,
+    ) : TraceRoute
+}
+
+fun solveStartIndex(questions: List<Question>, questionId: String?): Int {
+    if (questionId == null) return 0
+    val index = questions.indexOfFirst { it.id == questionId }
+    return if (index < 0) 0 else index
 }
 
 /**
