@@ -19,20 +19,25 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kr.kotlines.trace.data.InMemoryQuestionRepository
 import kr.kotlines.trace.data.InMemoryWrongNoteStore
 import kr.kotlines.trace.data.QuestionRepository
 import kr.kotlines.trace.data.SampleQuestions
+import kr.kotlines.trace.data.UserProfileRepository
 import kr.kotlines.trace.data.WrongNoteStore
+import kr.kotlines.trace.domain.usecase.epochMillis
 import kr.kotlines.trace.domain.GradeResult
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
@@ -42,6 +47,7 @@ import kr.kotlines.trace.domain.SubjectCatalog
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TraceApp(
+    profiles: UserProfileRepository,
     repository: QuestionRepository = remember {
         InMemoryQuestionRepository(
             SampleQuestions.all.filter { it.kind == QuestionKind.MULTIPLE_CHOICE },
@@ -50,9 +56,20 @@ fun TraceApp(
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
 ) {
     var auth by remember { mutableStateOf(AuthOnboarding()) }
+    var profileReady by remember { mutableStateOf(false) }
     var nav by remember { mutableStateOf(TraceNavigation()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(profiles) {
+        profiles.current()?.let { auth = it.toAuthOnboarding() }
+        profileReady = true
+    }
 
     TraceTheme {
+        if (!profileReady) {
+            Box(Modifier.fillMaxSize().background(TraceColors.background))
+            return@TraceTheme
+        }
         if (auth.step != AuthStep.Done) {
             BackHandler(enabled = auth.step != AuthStep.Login) { auth = auth.back() }
             when (auth.step) {
@@ -76,7 +93,14 @@ fun TraceApp(
                 AuthStep.Ready -> ReadyScreen(
                     grade = checkNotNull(auth.grade),
                     onBack = { auth = auth.back() },
-                    onStart = { auth = auth.finish() },
+                    onStart = {
+                        scope.launch {
+                            val finished = auth.finish()
+                            if (finished.step != AuthStep.Done) return@launch
+                            profiles.save(finished.toUserProfile(epochMillis()))
+                            auth = finished
+                        }
+                    },
                 )
                 AuthStep.Done -> Unit
             }
