@@ -12,15 +12,23 @@ class ReadStudentProblemStatus(
 class SaveStudentProblemStatus(
     private val states: StudentProblemStateRepository,
 ) {
-    suspend operator fun invoke(questionId: String, state: StudentProblemState) {
-        states.save(questionId, state)
+    suspend operator fun invoke(
+        questionId: String,
+        state: StudentProblemState,
+        updatedAt: Long = epochMillis(),
+    ) {
+        states.save(questionId, state, updatedAt)
     }
 }
 
 class SetMarkedDifficult(
     private val states: StudentProblemStateRepository,
 ) {
-    suspend operator fun invoke(questionId: String, markedDifficult: Boolean) {
-        states.setMarkedDifficult(questionId, markedDifficult)
+    suspend operator fun invoke(
+        questionId: String,
+        markedDifficult: Boolean,
+        updatedAt: Long = epochMillis(),
+    ) {
+        states.setMarkedDifficult(questionId, markedDifficult, updatedAt)
     }
 }

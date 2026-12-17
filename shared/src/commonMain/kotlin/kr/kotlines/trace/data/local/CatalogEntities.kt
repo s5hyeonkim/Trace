@@ -238,10 +238,11 @@ data class StudentProblemStateEntity(
     @PrimaryKey val questionId: String,
     val status: String,
     val markedDifficult: Boolean,
+    val updatedAt: Long,
 )
 
-internal fun StudentProblemState.toEntity(questionId: String): StudentProblemStateEntity =
-    StudentProblemStateEntity(questionId, status.name, markedDifficult)
+internal fun StudentProblemState.toEntity(questionId: String, updatedAt: Long): StudentProblemStateEntity =
+    StudentProblemStateEntity(questionId, status.name, markedDifficult, updatedAt)
 
 internal fun subjectsFrom(
     subjects: List<SubjectEntity>,
