@@ -42,4 +42,13 @@ object TraceColors {
 
     val warning = Color(0xFF6E6128)
     val warningSoft = Color(0xFFF3EFD6)
+
+    /** 로그인 버튼만 쓰는 회사 색. 앱 팔레트와 따로 둔다. */
+    val kakaoYellow = Color(0xFFFEE500)
+    val kakaoLabel = Color(0xFF000000)
+    val appleBlack = Color(0xFF000000)
+    val appleLabel = Color(0xFFFFFFFF)
+    val googleFill = Color(0xFFFFFFFF)
+    val googleLabel = Color(0xFF1F1F1F)
+    val googleBorder = Color(0xFF747775)
 }

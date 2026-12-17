@@ -44,3 +44,5 @@
 | `warningSoft` | `#F3EFD6` | 옅은 주의 면 |
 
 화면 바탕은 `background`, 카드는 `card`, 정답·오답의 큰 글자 면은 `correctFill` / `wrongFill`이다.
+
+로그인 버튼만 회사 색을 쓴다. 카카오 `kakaoYellow` `#FEE500` / `kakaoLabel` `#000000`, Apple `appleBlack` `#000000` / `appleLabel` `#FFFFFF`, Google `googleFill` `#FFFFFF` / `googleLabel` `#1F1F1F` / `googleBorder` `#747775`.

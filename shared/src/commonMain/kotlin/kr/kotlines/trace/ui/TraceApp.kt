@@ -49,9 +49,37 @@ fun TraceApp(
     },
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
 ) {
+    var auth by remember { mutableStateOf(AuthOnboarding()) }
     var nav by remember { mutableStateOf(TraceNavigation()) }
 
     TraceTheme {
+        if (auth.step != AuthStep.Done) {
+            BackHandler(enabled = auth.step != AuthStep.Login) { auth = auth.back() }
+            when (auth.step) {
+                AuthStep.Login -> LoginScreen(
+                    ageConfirmed = auth.ageConfirmed,
+                    termsAccepted = auth.termsAccepted,
+                    overseasTransferConsent = auth.overseasTransferConsent,
+                    onAgeConfirmed = { auth = auth.setAgeConfirmed(it) },
+                    onTermsAccepted = { auth = auth.setTermsAccepted(it) },
+                    onOverseasTransferConsent = { auth = auth.setOverseasTransferConsent(it) },
+                    onProvider = { auth = auth.chooseProvider(it) },
+                )
+                AuthStep.Grade -> GradeScreen(
+                    selected = auth.grade,
+                    onBack = { auth = auth.back() },
+                    onSelect = { auth = auth.chooseGrade(it) },
+                    onContinue = { auth = auth.continueFromGrade() },
+                )
+                AuthStep.Ready -> ReadyScreen(
+                    grade = checkNotNull(auth.grade),
+                    onBack = { auth = auth.back() },
+                    onStart = { auth = auth.finish() },
+                )
+                AuthStep.Done -> Unit
+            }
+            return@TraceTheme
+        }
         BackHandler(enabled = !nav.showsTabBar) { nav = nav.back() }
         val route = nav.route
         Scaffold(
