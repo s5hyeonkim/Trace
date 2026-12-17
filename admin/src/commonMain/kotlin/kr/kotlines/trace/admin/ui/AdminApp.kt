@@ -74,7 +74,7 @@ private fun OtpGateScreen(auth: AdminAuth, onGranted: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Trace 관리자", style = MaterialTheme.typography.headlineSmall)
-        Text("관리자 계정 OTP 6자리를 입력하세요.", color = TraceColors.ink)
+        Text("관리자 계정 OTP 6자리를 입력하세요.", color = TraceColors.textSecondary)
         OutlinedTextField(
             value = code,
             onValueChange = { code = it.filter(Char::isDigit).take(6) },
@@ -82,7 +82,7 @@ private fun OtpGateScreen(auth: AdminAuth, onGranted: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             label = { Text("OTP") },
         )
-        error?.let { Text(it, color = TraceColors.prime) }
+        error?.let { Text(it, color = TraceColors.wrong) }
         Button(
             enabled = code.length == 6,
             onClick = {
@@ -110,7 +110,7 @@ private fun ProblemListScreen(onOpen: (String) -> Unit) {
             items(ids) { id ->
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(id) },
-                    border = BorderStroke(1.dp, TraceColors.line),
+                    border = BorderStroke(1.dp, TraceColors.border),
                 ) { Text(id, Modifier.padding(16.dp)) }
             }
         }
@@ -142,18 +142,18 @@ private fun AuthorScreen(problemId: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxSize().padding(padding).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.width(320.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("문제", style = MaterialTheme.typography.titleMedium)
-                Text("(문제 본문 · 정답 입력 — 서버 연동 후)", color = TraceColors.ink)
+                Text("(문제 본문 · 정답 입력 — 서버 연동 후)", color = TraceColors.textSecondary)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("풀이", style = MaterialTheme.typography.titleMedium)
                 Box(
                     Modifier.weight(1f).fillMaxWidth()
-                        .border(1.dp, TraceColors.line)
-                        .background(TraceColors.surface)
+                        .border(1.dp, TraceColors.border)
+                        .background(TraceColors.card)
                         .padding(12.dp),
                 ) {
                     if (mode == InputMode.Pen) {
-                        Text("펜 캔버스 (후속 작업)", color = TraceColors.ink)
+                        Text("펜 캔버스 (후속 작업)", color = TraceColors.textSecondary)
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(lines.size) { i -> Text("${i + 1}  ${lines[i]}") }

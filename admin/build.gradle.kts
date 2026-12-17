@@ -11,11 +11,9 @@ kotlin {
     android {
         namespace = "kr.kotlines.trace.admin"
         compileSdk {
-            version = release(libs.versions.compile.sdk.get().toInt()) {
-                minorApiLevel = 1
-            }
+            version = release(37) { minorApiLevel = 1 }
         }
-        minSdk = libs.versions.min.sdk.get().toInt()
+        minSdk = 26
         withHostTestBuilder {}
     }
 
@@ -30,10 +28,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.ui)
+            implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
