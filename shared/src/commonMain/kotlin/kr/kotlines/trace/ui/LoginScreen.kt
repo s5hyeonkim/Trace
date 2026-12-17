@@ -171,12 +171,11 @@ private fun NoteCard() {
             Modifier.align(Alignment.CenterStart).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("f'(x) = 0 → 극값 후보", style = TraceType.handDisplay, color = TraceColors.cardDark)
+            Text("2x + 3 = 11", style = TraceType.handDisplay, color = TraceColors.cardDark)
             Text(
                 buildAnnotatedString {
-                    append("부호가 ")
-                    withStyle(SpanStyle(background = TraceColors.highlight)) { append("+ → −") }
-                    append(" 면 극대")
+                    append("2x = 8 → ")
+                    withStyle(SpanStyle(background = TraceColors.highlight)) { append("x = 4") }
                 },
                 style = TraceType.handDisplay,
                 color = TraceColors.cardDark,
