@@ -53,6 +53,19 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kr.kotlines.trace.resources.Res
+import kr.kotlines.trace.resources.google_g
+import org.jetbrains.compose.resources.painterResource
 
 /** 로그인 화면에서 여는 문서. 문서 화면은 아직 없어 누르면 [LoginScreen]의 onOpenDocument만 부른다. */
 enum class LegalDocument {
@@ -74,6 +87,12 @@ fun LoginScreen(
     onOpenDocument: (LegalDocument) -> Unit = {},
 ) {
     val canLogin = ageConfirmed && termsAccepted
+    // 버튼은 회사 색 그대로 늘 켜 둔다. 필수 동의 없이 누르면 동의 묶음을 강조하고 안내한다.
+    var tried by remember { mutableStateOf(false) }
+    val showConsentError = tried && !canLogin
+    val signIn: (AuthProvider) -> Unit = { provider ->
+        if (canLogin) onProvider(provider) else tried = true
+    }
     // 위아래 여백은 Scaffold가 넣는 안전 영역(상태 표시줄, 카메라, 홈 바, 내비게이션 바) 위에 더한다.
     Scaffold(containerColor = TraceColors.card) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -124,29 +143,42 @@ fun LoginScreen(
                         onTermsAccepted = onTermsAccepted,
                         onOverseasTransferConsent = onOverseasTransferConsent,
                         onOpenDocument = onOpenDocument,
+                        showError = showConsentError,
                     )
+                    if (showConsentError) {
+                        Text(
+                            "필수 항목 2개에 동의해 주세요.",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = TraceType.caption1,
+                            fontWeight = FontWeight.Bold,
+                            color = TraceColors.wrong,
+                        )
+                    }
                     SignInButton(
-                        text = "카카오로 시작하기",
+                        text = "카카오 로그인",
                         container = TraceColors.kakaoYellow,
                         content = TraceColors.kakaoLabel,
-                        enabled = canLogin,
-                        onClick = { onProvider(AuthProvider.Kakao) },
-                    )
+                        onClick = { signIn(AuthProvider.Kakao) },
+                    ) { Icon(SocialLogos.KakaoSymbol, contentDescription = null, tint = Color.Unspecified) }
                     SignInButton(
                         text = "Google로 계속하기",
                         container = TraceColors.googleFill,
                         content = TraceColors.googleLabel,
                         border = TraceColors.googleBorder,
-                        enabled = canLogin,
-                        onClick = { onProvider(AuthProvider.Google) },
-                    )
+                        onClick = { signIn(AuthProvider.Google) },
+                    ) {
+                        Image(
+                            painterResource(Res.drawable.google_g),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     SignInButton(
                         text = "Apple로 계속하기",
                         container = TraceColors.appleBlack,
                         content = TraceColors.appleLabel,
-                        enabled = canLogin,
-                        onClick = { onProvider(AuthProvider.Apple) },
-                    )
+                        onClick = { signIn(AuthProvider.Apple) },
+                    ) { Icon(SocialLogos.AppleLogo, contentDescription = null, tint = Color.Unspecified) }
                     Text(
                         "Trace는 만 14세 이상만 가입할 수 있어요.",
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -198,6 +230,7 @@ private fun ConsentBox(
     onTermsAccepted: (Boolean) -> Unit,
     onOverseasTransferConsent: (Boolean) -> Unit,
     onOpenDocument: (LegalDocument) -> Unit,
+    showError: Boolean,
 ) {
     val link = TextLinkStyles(
         style = SpanStyle(color = TraceColors.primary, textDecoration = TextDecoration.Underline),
@@ -213,6 +246,9 @@ private fun ConsentBox(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(TraceColors.background)
+            .then(
+                if (showError) Modifier.border(1.5.dp, TraceColors.wrong, RoundedCornerShape(14.dp)) else Modifier,
+            )
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         ConsentRow(
@@ -280,29 +316,26 @@ private fun ConsentRow(
     }
 }
 
+/** 로고와 문구를 가운데에 나란히(간격 10). 높이 52, 모서리 14. 회사 색은 바꾸지 않는다. */
 @Composable
 private fun SignInButton(
     text: String,
     container: Color,
     content: Color,
-    enabled: Boolean,
     onClick: () -> Unit,
     border: Color? = null,
+    logo: @Composable () -> Unit,
 ) {
     Button(
         onClick = onClick,
-        enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(TraceButtonSize.Large.height.dp),
         shape = RoundedCornerShape(TraceButtonSize.Large.corner.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-        border = if (border != null && enabled) BorderStroke(1.dp, border) else null,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = content,
-            disabledContainerColor = TraceColors.divider,
-            disabledContentColor = TraceColors.textMuted,
-        ),
+        border = border?.let { BorderStroke(1.dp, it) },
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
     ) {
+        logo()
+        Spacer(Modifier.width(10.dp))
         Text(text, style = TraceType.body1, fontWeight = FontWeight.Bold)
     }
 }

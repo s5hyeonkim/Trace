@@ -45,7 +45,9 @@ object TraceColors {
 
     /** 로그인 버튼만 쓰는 회사 색. 앱 팔레트와 따로 둔다. */
     val kakaoYellow = Color(0xFFFEE500)
-    val kakaoLabel = Color(0xFF000000)
+    val kakaoSymbol = Color(0xFF000000)
+    /** 카카오 로그인 가이드: 레이블은 #000000 85%. */
+    val kakaoLabel = Color(0xD9000000)
     val appleBlack = Color(0xFF000000)
     val appleLabel = Color(0xFFFFFFFF)
     val googleFill = Color(0xFFFFFFFF)

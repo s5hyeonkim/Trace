@@ -45,4 +45,6 @@
 
 화면 바탕은 `background`, 카드는 `card`, 정답·오답의 큰 글자 면은 `correctFill` / `wrongFill`이다.
 
-로그인 버튼만 회사 색을 쓴다. 카카오 `kakaoYellow` `#FEE500` / `kakaoLabel` `#000000`, Apple `appleBlack` `#000000` / `appleLabel` `#FFFFFF`, Google `googleFill` `#FFFFFF` / `googleLabel` `#1F1F1F` / `googleBorder` `#747775`.
+로그인 버튼만 회사 색을 쓴다. 카카오 `kakaoYellow` `#FEE500` / `kakaoSymbol` `#000000` / `kakaoLabel` `#000000` 85%, Apple `appleBlack` `#000000` / `appleLabel` `#FFFFFF`, Google `googleFill` `#FFFFFF` / `googleLabel` `#1F1F1F` / `googleBorder` `#747775`.
+
+로그인 버튼의 로고는 각 회사 공식 파일만 쓴다. 카카오 말풍선 심볼과 Apple 로고는 공식 SVG의 경로를 그대로 옮긴 `SocialLogos`, Google "G"는 공식 PNG(`composeResources/drawable/google_g.png`). 회사 색은 꺼진 상태에서도 바꾸지 않는다.
