@@ -2,7 +2,7 @@ package kr.kotlines.trace.admin.auth
 
 /**
  * 관리자 진입 검증 (architecture.md §8).
- * role=admin 은 DB에서만 부여되고, 진입 시 OTP를 서버가 검증한다. `/admin/*` 는 서버에서도 403 ADMIN_ONLY 로 막는다.
+ * role=admin 은 DB에서만 부여되고, 진입 시 OTP를 서버가 검증한다. `/admin/` 아래 경로는 서버에서도 403 ADMIN_ONLY 로 막는다.
  */
 interface AdminAuth {
     suspend fun verifyOtp(code: String): AdminAuthResult
