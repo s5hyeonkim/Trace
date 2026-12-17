@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 
 /** 로그인 화면에서 여는 문서. 문서 화면은 아직 없어 누르면 [LoginScreen]의 onOpenDocument만 부른다. */
 enum class LegalDocument {
@@ -86,21 +85,14 @@ fun LoginScreen(
                         TraceLogo(size = 48.dp)
                         Spacer(Modifier.width(14.dp))
                         Text(
-                            "Trace",
-                            style = TraceType.display,
-                            letterSpacing = (-0.03).em,
+                            buildAnnotatedString {
+                                append("풀이 과정을 ")
+                                withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
+                            },
+                            style = TraceType.title1,
                             color = TraceColors.textPrimary,
                         )
                     }
-                    Text(
-                        buildAnnotatedString {
-                            append("풀이 과정을 ")
-                            withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
-                        },
-                        modifier = Modifier.padding(top = 4.dp),
-                        style = TraceType.title2,
-                        color = TraceColors.textPrimary,
-                    )
                     Text(
                         buildAnnotatedString {
                             val key = SpanStyle(color = TraceColors.primary, fontWeight = FontWeight.Bold)
