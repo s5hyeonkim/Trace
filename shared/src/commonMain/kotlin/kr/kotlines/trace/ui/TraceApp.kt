@@ -59,9 +59,11 @@ fun TraceApp(
                 AuthStep.Login -> LoginScreen(
                     ageConfirmed = auth.ageConfirmed,
                     termsAccepted = auth.termsAccepted,
+                    privacyAccepted = auth.privacyAccepted,
                     overseasTransferConsent = auth.overseasTransferConsent,
                     onAgeConfirmed = { auth = auth.setAgeConfirmed(it) },
                     onTermsAccepted = { auth = auth.setTermsAccepted(it) },
+                    onPrivacyAccepted = { auth = auth.setPrivacyAccepted(it) },
                     onOverseasTransferConsent = { auth = auth.setOverseasTransferConsent(it) },
                     onProvider = { auth = auth.chooseProvider(it) },
                 )

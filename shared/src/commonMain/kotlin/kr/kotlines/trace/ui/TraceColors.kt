@@ -43,9 +43,14 @@ object TraceColors {
     val warning = Color(0xFF6E6128)
     val warningSoft = Color(0xFFF3EFD6)
 
+    // 경고. 필수 항목을 빠뜨렸을 때처럼 바로 고쳐야 하는 안내에만 쓴다. 화면 바탕 위 4.6 : 1.
+    val danger = Color(0xFFB8433A)
+
     /** 로그인 버튼만 쓰는 회사 색. 앱 팔레트와 따로 둔다. */
     val kakaoYellow = Color(0xFFFEE500)
-    val kakaoLabel = Color(0xFF000000)
+    val kakaoSymbol = Color(0xFF000000)
+    /** 카카오 로그인 가이드: 레이블은 #000000 85%. */
+    val kakaoLabel = Color(0xD9000000)
     val appleBlack = Color(0xFF000000)
     val appleLabel = Color(0xFFFFFFFF)
     val googleFill = Color(0xFFFFFFFF)
