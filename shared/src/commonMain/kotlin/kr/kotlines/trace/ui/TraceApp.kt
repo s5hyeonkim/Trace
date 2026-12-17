@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CardDefaults
@@ -19,29 +20,44 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kr.kotlines.trace.data.CatalogQuestionRepository
 import kr.kotlines.trace.data.InMemoryQuestionRepository
 import kr.kotlines.trace.data.InMemoryWrongNoteStore
+import kr.kotlines.trace.data.LearningRecordRepository
 import kr.kotlines.trace.data.QuestionRepository
 import kr.kotlines.trace.data.SampleQuestions
+import kr.kotlines.trace.data.UserProfileRepository
 import kr.kotlines.trace.data.WrongNoteStore
+import kr.kotlines.trace.domain.GradedAnswerWrite
+import kr.kotlines.trace.domain.GradedBy
 import kr.kotlines.trace.domain.GradeResult
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
+import kr.kotlines.trace.domain.usecase.HomeLearningQueries
+import kr.kotlines.trace.domain.usecase.epochMillis
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TraceApp(
+    profiles: UserProfileRepository,
+    learning: HomeLearningQueries? = null,
+    records: LearningRecordRepository? = null,
+    catalog: CatalogQuestionRepository? = null,
     repository: QuestionRepository = remember {
         InMemoryQuestionRepository(
             SampleQuestions.all.filter { it.kind == QuestionKind.MULTIPLE_CHOICE },
@@ -50,18 +66,62 @@ fun TraceApp(
     wrongNotes: WrongNoteStore = remember { InMemoryWrongNoteStore() },
 ) {
     var auth by remember { mutableStateOf(AuthOnboarding()) }
+    var profileReady by remember { mutableStateOf(false) }
     var nav by remember { mutableStateOf(TraceNavigation()) }
+    var homeSnapshot by remember { mutableStateOf<HomeSnapshot?>(null) }
+    var homeReload by remember { mutableStateOf(0) }
+    var solveQuestions by remember { mutableStateOf<List<Question>>(emptyList()) }
+    var sessionItems by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+    val homeQuery = rememberTextFieldState()
+
+    LaunchedEffect(profiles) {
+        profiles.current()?.let { auth = it.toAuthOnboarding() }
+        profileReady = true
+    }
+
+    val route = nav.route
+    LaunchedEffect(route, catalog, records) {
+        val solve = route as? TraceRoute.Solve ?: return@LaunchedEffect
+        val questions = catalog?.publicQuestions(solve.subjectId, solve.unitId)
+            ?: repository.questionsFor(solve.subjectId, solve.unitId)
+        solveQuestions = questions
+        val store = records
+        if (store != null && questions.isNotEmpty()) {
+            val sessionId = store.startSession(
+                mode = SessionMode.Practice,
+                configJson = "{}",
+                questionIds = questions.map { it.id },
+                startedAt = epochMillis(),
+            )
+            sessionItems = store.items(sessionId).associate { it.questionId to it.id }
+        }
+    }
+
+    LaunchedEffect(profileReady, auth.step, auth.grade, nav.tab, route, homeReload, learning, catalog) {
+        val queries = learning
+        val questions = catalog
+        if (!profileReady || auth.step != AuthStep.Done || queries == null || questions == null) return@LaunchedEffect
+        if (nav.tab != TraceTab.Home || route !is TraceRoute.Root) return@LaunchedEffect
+        homeSnapshot = loadHome(queries, questions, auth.grade?.ordinal ?: 0)
+    }
 
     TraceTheme {
+        if (!profileReady) {
+            Box(Modifier.fillMaxSize().background(TraceColors.background))
+            return@TraceTheme
+        }
         if (auth.step != AuthStep.Done) {
             BackHandler(enabled = auth.step != AuthStep.Login) { auth = auth.back() }
             when (auth.step) {
                 AuthStep.Login -> LoginScreen(
                     ageConfirmed = auth.ageConfirmed,
                     termsAccepted = auth.termsAccepted,
+                    privacyAccepted = auth.privacyAccepted,
                     overseasTransferConsent = auth.overseasTransferConsent,
                     onAgeConfirmed = { auth = auth.setAgeConfirmed(it) },
                     onTermsAccepted = { auth = auth.setTermsAccepted(it) },
+                    onPrivacyAccepted = { auth = auth.setPrivacyAccepted(it) },
                     onOverseasTransferConsent = { auth = auth.setOverseasTransferConsent(it) },
                     onProvider = { auth = auth.chooseProvider(it) },
                 )
@@ -74,20 +134,28 @@ fun TraceApp(
                 AuthStep.Ready -> ReadyScreen(
                     grade = checkNotNull(auth.grade),
                     onBack = { auth = auth.back() },
-                    onStart = { auth = auth.finish() },
+                    onStart = {
+                        scope.launch {
+                            val finished = auth.finish()
+                            if (finished.step != AuthStep.Done) return@launch
+                            profiles.save(finished.toUserProfile(epochMillis()))
+                            auth = finished
+                        }
+                    },
                 )
                 AuthStep.Done -> Unit
             }
             return@TraceTheme
         }
         BackHandler(enabled = !nav.showsTabBar) { nav = nav.back() }
-        val route = nav.route
         Scaffold(
             containerColor = TraceColors.background,
             topBar = {
                 if (route is TraceRoute.Solve) {
+                    val subject = SubjectCatalog.find(route.subjectId)
+                    val unitName = subject?.units?.firstOrNull { it.id == route.unitId }?.name
                     TraceTopBar(
-                        title = SubjectCatalog.find(route.subjectId)?.name ?: "풀이",
+                        title = listOfNotNull(subject?.name, unitName).joinToString(" · ").ifBlank { "풀이" },
                         onBack = { nav = nav.back() },
                     )
                 }
@@ -102,10 +170,71 @@ fun TraceApp(
                 when {
                     route is TraceRoute.Solve -> SolveScreen(
                         subject = SubjectCatalog.find(route.subjectId),
-                        questions = repository.questionsFor(route.subjectId),
-                        onGraded = wrongNotes::record,
+                        questions = solveQuestions,
+                        startQuestionId = route.questionId,
+                        onGraded = { result, question ->
+                            wrongNotes.record(result)
+                            val itemId = sessionItems[result.questionId]
+                            val store = records
+                            if (store != null && itemId != null) {
+                                scope.launch {
+                                    val now = epochMillis()
+                                    store.recordGradedAnswer(
+                                        GradedAnswerWrite(
+                                            sessionItemId = itemId,
+                                            questionId = result.questionId,
+                                            problemTypeId = question.problemTypeId,
+                                            choiceNo = if (result.selectedIndex >= 0) result.selectedIndex + 1 else null,
+                                            isCorrect = result.isCorrect,
+                                            score = if (result.isCorrect) question.points else 0,
+                                            gradedBy = GradedBy.Auto,
+                                            answeredAt = now,
+                                            gradedAt = now,
+                                        ),
+                                    )
+                                    homeReload += 1
+                                }
+                            }
+                        },
                     )
-                    nav.tab == TraceTab.Home -> TabPlaceholder(TraceTab.Home.label)
+                    nav.tab == TraceTab.Home -> {
+                        val snapshot = homeSnapshot
+                        if (snapshot == null) {
+                            Box(Modifier.fillMaxSize().background(TraceColors.background))
+                        } else {
+                            HomeScreen(
+                                gradeLabel = auth.grade?.label,
+                                total = snapshot.total,
+                                thisWeek = snapshot.thisWeek,
+                                streak = snapshot.streak,
+                                grass = snapshot.grass,
+                                recentUnits = snapshot.recentUnits,
+                                resumeTitle = snapshot.resumeTitle,
+                                onResume = snapshot.resumeQuestionId?.let { questionId ->
+                                    {
+                                        nav = nav.push(
+                                            TraceRoute.Solve(
+                                                subjectId = snapshot.resumeSubjectId ?: SubjectCatalog.MATH,
+                                                unitId = snapshot.resumeUnitId,
+                                                questionId = questionId,
+                                            ),
+                                        )
+                                    }
+                                },
+                                todayProblems = snapshot.todayProblems,
+                                query = homeQuery,
+                                searchResults = HomeBoard.searchUnits(homeQuery.text.toString(), SubjectCatalog.all),
+                                onOpenUnit = { unit ->
+                                    nav = nav.push(TraceRoute.Solve(unit.subjectId, unit.unitId))
+                                },
+                                onOpenProblem = { problem ->
+                                    nav = nav.push(
+                                        TraceRoute.Solve(problem.subjectId, problem.unitId, problem.questionId),
+                                    )
+                                },
+                            )
+                        }
+                    }
                     nav.tab == TraceTab.Exam -> SubjectListScreen(
                         onSubjectClick = { nav = nav.push(TraceRoute.Solve(it.id)) },
                     )
@@ -157,9 +286,12 @@ private fun SubjectListScreen(onSubjectClick: (Subject) -> Unit) {
 private fun SolveScreen(
     subject: Subject?,
     questions: List<Question>,
-    onGraded: (GradeResult) -> Unit,
+    startQuestionId: String?,
+    onGraded: (GradeResult, Question) -> Unit,
 ) {
-    var index by remember { mutableStateOf(0) }
+    var index by remember(questions, startQuestionId) {
+        mutableStateOf(solveStartIndex(questions, startQuestionId))
+    }
     var selected by remember(index) { mutableStateOf<Int?>(null) }
     var result by remember(index) { mutableStateOf<GradeResult?>(null) }
     val question = questions.getOrNull(index)
@@ -195,7 +327,7 @@ private fun SolveScreen(
                     onClick = {
                         val gradedResult = question.grade(selected!!)
                         result = gradedResult
-                        onGraded(gradedResult)
+                        onGraded(gradedResult, question)
                     },
                 )
             } else {

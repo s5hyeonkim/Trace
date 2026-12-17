@@ -11,15 +11,19 @@ import kotlin.test.assertNull
 
 class AuthOnboardingTest {
     @Test
-    fun loginStaysClosedUntilBothRequiredChecks() {
+    fun loginStaysClosedUntilAllThreeRequiredChecks() {
         val ageOnly = AuthOnboarding().setAgeConfirmed(true)
         assertFalse(ageOnly.canLogin)
         assertEquals(AuthStep.Login, ageOnly.chooseProvider(AuthProvider.Kakao).step)
 
-        val termsOnly = AuthOnboarding().setTermsAccepted(true)
-        assertEquals(AuthStep.Login, termsOnly.chooseProvider(AuthProvider.Apple).step)
+        val noPrivacy = ageOnly.setTermsAccepted(true)
+        assertFalse(noPrivacy.canLogin)
+        assertEquals(AuthStep.Login, noPrivacy.chooseProvider(AuthProvider.Apple).step)
 
-        val open = ageOnly.setTermsAccepted(true)
+        val noTerms = ageOnly.setPrivacyAccepted(true)
+        assertEquals(AuthStep.Login, noTerms.chooseProvider(AuthProvider.Google).step)
+
+        val open = noPrivacy.setPrivacyAccepted(true)
         assertEquals(AuthStep.Grade, open.chooseProvider(AuthProvider.Google).step)
     }
 
@@ -80,10 +84,11 @@ class AuthOnboardingTest {
         assertNull(login.provider)
         assertEquals(true, login.ageConfirmed)
         assertEquals(true, login.termsAccepted)
+        assertEquals(true, login.privacyAccepted)
         assertEquals(true, login.overseasTransferConsent)
         assertEquals(login, login.back())
     }
 
     private fun AuthOnboarding.allowLogin(): AuthOnboarding =
-        setAgeConfirmed(true).setTermsAccepted(true)
+        setAgeConfirmed(true).setTermsAccepted(true).setPrivacyAccepted(true)
 }

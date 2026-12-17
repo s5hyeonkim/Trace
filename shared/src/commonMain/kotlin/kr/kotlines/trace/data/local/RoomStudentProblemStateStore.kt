@@ -18,11 +18,11 @@ class RoomStudentProblemStateStore(
         )
     }
 
-    override suspend fun save(questionId: String, state: StudentProblemState) {
-        dao.upsert(state.toEntity(questionId))
+    override suspend fun save(questionId: String, state: StudentProblemState, updatedAt: Long) {
+        dao.upsert(state.toEntity(questionId, updatedAt))
     }
 
-    override suspend fun setMarkedDifficult(questionId: String, markedDifficult: Boolean) {
-        save(questionId, read(questionId).copy(markedDifficult = markedDifficult))
+    override suspend fun setMarkedDifficult(questionId: String, markedDifficult: Boolean, updatedAt: Long) {
+        save(questionId, read(questionId).copy(markedDifficult = markedDifficult), updatedAt)
     }
 }
