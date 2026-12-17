@@ -24,6 +24,8 @@ kotlin {
         }
         minSdk = 26
         withHostTestBuilder {}
+        // composeResources(로그인 Google 로고 등)를 Android 앱에 담는다. 새 KMP Android 플러그인은 기본으로 꺼져 있다.
+        androidResources.enable = true
     }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
