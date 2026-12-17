@@ -57,7 +57,7 @@ enum class LegalDocument {
     OverseasTransfer,
 }
 
-/** 시안 "로그인". 위쪽은 노트 카드와 로고, 아래쪽은 동의 3개와 로그인 버튼 3개. */
+/** 시안 "로그인". 위쪽은 로고와 노트 카드, 아래쪽은 동의 3개와 로그인 버튼 3개. */
 @Composable
 fun LoginScreen(
     ageConfirmed: Boolean,
@@ -81,7 +81,6 @@ fun LoginScreen(
                 Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
             ) {
-                NoteCard()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TraceLogo(size = 48.dp)
@@ -99,6 +98,7 @@ fun LoginScreen(
                         color = TraceColors.textSecondary,
                     )
                 }
+                NoteCard()
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
