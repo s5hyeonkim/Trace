@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * 흰 바탕, 위 테두리, 탭 높이 64. 아이콘은 색만 바꾸고 채우지 않는다.
- * 아래는 기기 하단 높이(홈 바, 내비게이션 바)만큼 비우고, 그 높이가 0인 기기만 4를 둔다.
+ * 아래는 기기 하단 높이(홈 바, 내비게이션 바)에 [TabBarBottomGap]을 더해 비운다.
+ * 기기 하단 높이가 0이면 [TabBarBottomGap]만 둔다.
  */
 @Composable
 fun TraceTabBar(
@@ -83,6 +84,9 @@ fun TraceTabBar(
             }
         }
         val deviceBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Spacer(Modifier.fillMaxWidth().height(if (deviceBottom > 0.dp) deviceBottom else 4.dp))
+        Spacer(Modifier.fillMaxWidth().height(deviceBottom + TabBarBottomGap))
     }
 }
+
+/** 탭 라벨과 기기 하단 바(제스처 바, 홈 인디케이터) 사이 여백. */
+val TabBarBottomGap = 8.dp
