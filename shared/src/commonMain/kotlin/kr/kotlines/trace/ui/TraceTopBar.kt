@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 높이 64, 좌우 칸 72.
+ * 높이 56(상태 표시줄 아래), 좌우 칸 72. Android와 iOS가 같다.
  * 뒤로 버튼은 44 × 44. 제목은 16/22 800 가운데. 부제 12/16는 선택.
  * 오른쪽은 작은 라벨 또는 북마크 중 하나다. 북마크가 있으면 라벨은 숨긴다.
  * 상태 표시줄과 카메라 높이만큼 위로 늘어난다(시안 "공통 · 안전 영역").
@@ -45,7 +45,7 @@ fun TraceTopBar(
         modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .height(64.dp),
+            .height(56.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.align(Alignment.CenterStart).width(72.dp), contentAlignment = Alignment.Center) {
