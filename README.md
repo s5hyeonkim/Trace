@@ -1,6 +1,6 @@
 # Trace
 
-Kotlin Multiplatform + Compose Multiplatform app (Android + iOS).
+Kotlin Multiplatform + Compose Multiplatform app (Android + iOS). Student app plus a separate admin app for authoring.
 
 ## Locked toolchain
 
@@ -22,6 +22,8 @@ Source of truth for product architecture: Project store `docs/architecture.md` Â
 | --- | --- |
 | `:androidApp` | Android entry â†’ `TraceApp()` |
 | `:shared` | domain / data / ui + iOS `Shared` framework |
+| `:admin` | admin-only KMP UI (explanation authoring, OTP gate) + iOS `Admin` framework. Depends on `:shared`; student builds never depend on it |
+| `:adminAndroidApp` | admin Android entry â†’ `AdminApp()` (`kr.kotlines.trace.admin`, internal distribution only) |
 | `iosApp/` | SwiftUI shell (not a Gradle module; `.xcodeproj` still missing) |
 
 ## Local setup
@@ -33,6 +35,7 @@ Source of truth for product architecture: Project store `docs/architecture.md` Â
 
 ```bash
 ./gradlew :shared:allTests :androidApp:assembleDebug
+./gradlew :admin:allTests :adminAndroidApp:assembleDebug   # admin app
 ```
 
 Git: feature branches from `main` only â€” see `docs/git-rules.md` when present, or Project store git rules.
