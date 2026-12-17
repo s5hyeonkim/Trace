@@ -107,11 +107,11 @@ fun LoginScreen(
 
     Column(Modifier.fillMaxSize().background(TraceColors.background)) {
         Hero(Modifier.weight(1f).fillMaxWidth())
-        // 동의 카드가 머리 아래쪽에 28 겹친다.
+        // 동의 카드가 머리 아래쪽에 40 겹친다.
         Column(
             Modifier
                 .fillMaxWidth()
-                .offset(y = (-28).dp)
+                .offset(y = (-40).dp)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,7 +132,7 @@ fun LoginScreen(
                 // 카드 안 체크 표시와 같은 선(왼쪽 16)에 맞춘다.
                 Row(
                     Modifier
-                        .padding(start = 16.dp)
+                        .padding(start = 16.dp, top = 2.dp, bottom = 2.dp)
                         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -193,7 +193,7 @@ private fun Hero(modifier: Modifier = Modifier) {
         Column(
             Modifier
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 52.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 64.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
