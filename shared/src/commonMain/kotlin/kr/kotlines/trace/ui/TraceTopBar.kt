@@ -2,6 +2,11 @@ package kr.kotlines.trace.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +28,7 @@ import androidx.compose.ui.unit.sp
  * 높이 64, 좌우 칸 72.
  * 뒤로 버튼은 44 × 44. 제목은 16/22 800 가운데. 부제 12/16는 선택.
  * 오른쪽은 작은 라벨 또는 북마크 중 하나다. 북마크가 있으면 라벨은 숨긴다.
+ * 상태 표시줄과 카메라 높이만큼 위로 늘어난다(시안 "공통 · 안전 영역").
  */
 @Composable
 fun TraceTopBar(
@@ -35,7 +41,13 @@ fun TraceTopBar(
     bookmarked: Boolean = false,
     onBookmark: (() -> Unit)? = null,
 ) {
-    Box(modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .height(64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(Modifier.align(Alignment.CenterStart).width(72.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.size(44.dp).clickable(onClick = onBack),
