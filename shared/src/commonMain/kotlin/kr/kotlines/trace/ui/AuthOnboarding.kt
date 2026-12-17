@@ -25,24 +25,28 @@ enum class AuthStep {
 
 /**
  * F-AUTH-01·02·04, F-ONB-01·03.
- * 만 14세와 약관 동의를 모두 해야 로그인으로 간다.
+ * 만 14세, 이용약관, 개인정보 처리방침 동의를 모두 해야 로그인으로 간다.
  * 국외 이전 동의는 선택이라 체크하지 않아도 다음으로 간다.
  */
 data class AuthOnboarding(
     val step: AuthStep = AuthStep.Login,
     val ageConfirmed: Boolean = false,
     val termsAccepted: Boolean = false,
+    val privacyAccepted: Boolean = false,
     val overseasTransferConsent: Boolean = false,
     val provider: AuthProvider? = null,
     val grade: SchoolGrade? = null,
 ) {
-    val canLogin: Boolean get() = ageConfirmed && termsAccepted
+    val canLogin: Boolean get() = ageConfirmed && termsAccepted && privacyAccepted
 
     fun setAgeConfirmed(confirmed: Boolean): AuthOnboarding =
         if (step == AuthStep.Login) copy(ageConfirmed = confirmed) else this
 
     fun setTermsAccepted(accepted: Boolean): AuthOnboarding =
         if (step == AuthStep.Login) copy(termsAccepted = accepted) else this
+
+    fun setPrivacyAccepted(accepted: Boolean): AuthOnboarding =
+        if (step == AuthStep.Login) copy(privacyAccepted = accepted) else this
 
     fun setOverseasTransferConsent(consent: Boolean): AuthOnboarding =
         if (step == AuthStep.Login) copy(overseasTransferConsent = consent) else this

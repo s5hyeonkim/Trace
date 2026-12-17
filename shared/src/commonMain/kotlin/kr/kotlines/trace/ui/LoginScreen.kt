@@ -2,64 +2,69 @@ package kr.kotlines.trace.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import kr.kotlines.trace.resources.Res
 import kr.kotlines.trace.resources.google_g
 import org.jetbrains.compose.resources.painterResource
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.ui.unit.Dp
 
 /** 로그인 화면에서 여는 문서. 문서 화면은 아직 없어 누르면 [LoginScreen]의 onOpenDocument만 부른다. */
 enum class LegalDocument {
@@ -68,136 +73,180 @@ enum class LegalDocument {
     OverseasTransfer,
 }
 
-/** 시안 "로그인". 위쪽은 로고, 큰 문구, How와 Why, 뒤에 풀이 길 무늬. 아래쪽은 동의 3개와 로그인 버튼 3개. */
+/** Baltic Sea 계열 머리 그라데이션: 진한 Baltic → 중간 → Baltic Sea. */
+private val HeroGradient = listOf(Color(0xFF2D6A8F), Color(0xFF4A8DB8), Color(0xFF79B5D8))
+
+/** 머리 위 "Trace!" 글자. Golden Mist를 아주 옅게 해 파란 바탕 위에서 읽히게 한다. */
+private val HeroAccent = Color(0xFFF3EFD6)
+
+/**
+ * 시안 "로그인"(하늘).
+ * 위쪽은 파란 그라데이션 머리(로고, 큰 문구, How와 Why 필, 풀이 길 무늬). 상태 표시줄 뒤까지 칠한다.
+ * 아래쪽은 머리에 살짝 겹친 흰 동의 카드, 회사 로그인 버튼 3개, 만 14세 안내.
+ */
 @Composable
 fun LoginScreen(
     ageConfirmed: Boolean,
     termsAccepted: Boolean,
+    privacyAccepted: Boolean,
     overseasTransferConsent: Boolean,
     onAgeConfirmed: (Boolean) -> Unit,
     onTermsAccepted: (Boolean) -> Unit,
+    onPrivacyAccepted: (Boolean) -> Unit,
     onOverseasTransferConsent: (Boolean) -> Unit,
     onProvider: (AuthProvider) -> Unit,
     onOpenDocument: (LegalDocument) -> Unit = {},
 ) {
-    val canLogin = ageConfirmed && termsAccepted
-    // 버튼은 회사 색 그대로 늘 켜 둔다. 필수 동의 없이 누르면 동의 묶음을 강조하고 안내한다.
+    val canLogin = ageConfirmed && termsAccepted && privacyAccepted
+    // 버튼은 회사 색 그대로 늘 켜 둔다. 필수 동의 없이 누르면 동의 카드를 강조하고 안내한다.
     var tried by remember { mutableStateOf(false) }
     val showConsentError = tried && !canLogin
     val signIn: (AuthProvider) -> Unit = { provider ->
         if (canLogin) onProvider(provider) else tried = true
     }
-    // 위아래 여백은 Scaffold가 넣는 안전 영역(상태 표시줄, 카메라, 홈 바, 내비게이션 바) 위에 더한다.
-    Scaffold(containerColor = TraceColors.card) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            PathMotif()
-            Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().padding(top = 40.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TraceLogo(size = 32.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Trace",
-                            style = TraceType.title1,
-                            letterSpacing = (-0.03).em,
-                            color = TraceColors.textPrimary,
-                        )
-                    }
-                    Text(
-                        buildAnnotatedString {
-                            append("풀이 과정을\n")
-                            withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
-                        },
-                        style = TraceType.display,
-                        letterSpacing = (-0.02).em,
-                        color = TraceColors.textPrimary,
-                    )
-                    Text(
-                        buildAnnotatedString {
-                            val key = SpanStyle(color = TraceColors.primary, fontWeight = FontWeight.Bold)
-                            withStyle(key) { append("How") }
-                            append(" 어떻게 풀까?\n")
-                            withStyle(key) { append("Why") }
-                            append(" 왜 이렇게 풀까?")
-                        },
-                        style = TraceType.body1,
-                        color = TraceColors.textSecondary,
-                    )
-                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ConsentBox(
-                        ageConfirmed = ageConfirmed,
-                        termsAccepted = termsAccepted,
-                        overseasTransferConsent = overseasTransferConsent,
-                        onAgeConfirmed = onAgeConfirmed,
-                        onTermsAccepted = onTermsAccepted,
-                        onOverseasTransferConsent = onOverseasTransferConsent,
-                        onOpenDocument = onOpenDocument,
-                        showError = showConsentError,
-                    )
-                    if (showConsentError) {
-                        Text(
-                            "필수 항목 2개에 동의해 주세요.",
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = TraceType.caption1,
-                            fontWeight = FontWeight.Bold,
-                            color = TraceColors.wrong,
-                        )
-                    }
-                    SignInButton(
-                        text = "카카오 로그인",
-                        container = TraceColors.kakaoYellow,
-                        content = TraceColors.kakaoLabel,
-                        onClick = { signIn(AuthProvider.Kakao) },
-                    ) { Icon(SocialLogos.KakaoSymbol, contentDescription = null, tint = Color.Unspecified) }
-                    SignInButton(
-                        text = "Google로 계속하기",
-                        container = TraceColors.googleFill,
-                        content = TraceColors.googleLabel,
-                        border = TraceColors.googleBorder,
-                        onClick = { signIn(AuthProvider.Google) },
-                    ) {
-                        Image(
-                            painterResource(Res.drawable.google_g),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    SignInButton(
-                        text = "Apple로 계속하기",
-                        container = TraceColors.appleBlack,
-                        content = TraceColors.appleLabel,
-                        onClick = { signIn(AuthProvider.Apple) },
-                    ) { Icon(SocialLogos.AppleLogo, contentDescription = null, tint = Color.Unspecified) }
-                    Text(
-                        "Trace는 만 14세 이상만 가입할 수 있어요.",
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        style = TraceType.caption2,
-                        color = TraceColors.textMuted,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+    Column(Modifier.fillMaxSize().background(TraceColors.background)) {
+        Hero(Modifier.weight(1f).fillMaxWidth())
+        // 동의 카드가 머리 아래쪽에 28 겹친다.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .offset(y = (-28).dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ConsentCard(
+                ageConfirmed = ageConfirmed,
+                termsAccepted = termsAccepted,
+                privacyAccepted = privacyAccepted,
+                overseasTransferConsent = overseasTransferConsent,
+                onAgeConfirmed = onAgeConfirmed,
+                onTermsAccepted = onTermsAccepted,
+                onPrivacyAccepted = onPrivacyAccepted,
+                onOverseasTransferConsent = onOverseasTransferConsent,
+                onOpenDocument = onOpenDocument,
+                showError = showConsentError,
+            )
+            if (showConsentError) {
+                Text(
+                    "필수 항목 3개에 동의해 주세요.",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = TraceType.caption1,
+                    fontWeight = FontWeight.Bold,
+                    color = TraceColors.wrong,
+                )
+            }
+            SignInButton(
+                text = "카카오 로그인",
+                container = TraceColors.kakaoYellow,
+                content = TraceColors.kakaoLabel,
+                onClick = { signIn(AuthProvider.Kakao) },
+            ) { Icon(SocialLogos.KakaoSymbol, contentDescription = null, tint = Color.Unspecified) }
+            SignInButton(
+                text = "Google로 계속하기",
+                container = TraceColors.googleFill,
+                content = TraceColors.googleLabel,
+                border = TraceColors.googleBorder,
+                onClick = { signIn(AuthProvider.Google) },
+            ) {
+                Image(
+                    painterResource(Res.drawable.google_g),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            SignInButton(
+                text = "Apple로 계속하기",
+                container = TraceColors.appleBlack,
+                content = TraceColors.appleLabel,
+                onClick = { signIn(AuthProvider.Apple) },
+            ) { Icon(SocialLogos.AppleLogo, contentDescription = null, tint = Color.Unspecified) }
+            Text(
+                "Trace는 만 14세 이상만 가입할 수 있어요.",
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                style = TraceType.caption2,
+                color = TraceColors.textMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Hero(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(Brush.linearGradient(HeroGradient)),
+    ) {
+        PathMotif(Modifier.align(Alignment.TopEnd))
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 52.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TraceLogo(size = 32.dp, background = TraceColors.card, mark = TraceColors.primary)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Trace",
+                    style = TraceType.title1,
+                    letterSpacing = (-0.03).em,
+                    color = TraceColors.card,
+                )
+            }
+            Text(
+                buildAnnotatedString {
+                    append("풀이 과정을\n")
+                    withStyle(SpanStyle(color = HeroAccent)) { append("Trace!") }
+                },
+                modifier = Modifier.padding(top = 4.dp),
+                style = TraceType.display,
+                letterSpacing = (-0.02).em,
+                color = TraceColors.card,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroPill("How", "어떻게 풀까?")
+                HeroPill("Why", "왜 이렇게 풀까?")
             }
         }
     }
 }
 
+/** 파란 바탕 위 반투명 흰 필. */
+@Composable
+private fun HeroPill(key: String, text: String) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(key) }
+            append(" ")
+            append(text)
+        },
+        modifier = Modifier
+            .clip(shape)
+            .background(TraceColors.card.copy(alpha = 0.18f))
+            .border(1.dp, TraceColors.card.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = TraceType.body3,
+        color = TraceColors.card,
+    )
+}
+
 /**
- * 로고 속 꺾인 풀이 길과 끝점을 10배로 키워 아주 연하게 깐 배경 무늬. 장식이다.
- * 시안의 48 격자를 480 크기로 그대로 옮긴다.
+ * 로고 속 꺾인 풀이 길과 끝점을 크게 키운 연한 흰 무늬. 장식이다.
+ * 시안의 48 격자를 420 크기로 옮기고 오른쪽 밖으로 120 내보낸다.
  */
 @Composable
-private fun PathMotif() {
-    val color = TraceColors.primarySoft
+private fun PathMotif(modifier: Modifier = Modifier) {
+    val color = TraceColors.card.copy(alpha = 0.16f)
     Canvas(
-        Modifier
-            .wrapContentSize(Alignment.TopStart, unbounded = true)
-            .offset(x = (-36).dp, y = (-16).dp)
-            .requiredSize(480.dp),
+        modifier
+            .wrapContentSize(Alignment.TopEnd, unbounded = true)
+            .offset(x = 120.dp, y = 10.dp)
+            .requiredSize(420.dp),
     ) {
         val u = size.minDimension / 48f
         val path = Path().apply {
@@ -209,44 +258,53 @@ private fun PathMotif() {
         drawPath(
             path = path,
             color = color,
-            style = Stroke(width = 3.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
-        drawCircle(color, radius = 3.4f * u, center = Offset(37f * u, 16f * u))
+        drawCircle(color, radius = 3.2f * u, center = Offset(37f * u, 16f * u))
     }
 }
 
 /**
- * 동의 묶음. 맨 위 "모두 동의하기"가 세 항목을 한 번에 켜고 끈다(선택 항목 포함).
- * 항목마다 필수/선택 필, 문서는 오른쪽 링크로 연다.
+ * 흰 동의 카드. 맨 위 "모두 동의하기"가 네 항목을 한 번에 켜고 끈다(선택 항목 포함).
+ * 항목마다 필수/선택 필, 문서는 오른쪽 "보기"로 연다.
  */
 @Composable
-private fun ConsentBox(
+private fun ConsentCard(
     ageConfirmed: Boolean,
     termsAccepted: Boolean,
+    privacyAccepted: Boolean,
     overseasTransferConsent: Boolean,
     onAgeConfirmed: (Boolean) -> Unit,
     onTermsAccepted: (Boolean) -> Unit,
+    onPrivacyAccepted: (Boolean) -> Unit,
     onOverseasTransferConsent: (Boolean) -> Unit,
     onOpenDocument: (LegalDocument) -> Unit,
     showError: Boolean,
 ) {
-    val all = ageConfirmed && termsAccepted && overseasTransferConsent
-    val shape = RoundedCornerShape(16.dp)
+    val all = ageConfirmed && termsAccepted && privacyAccepted && overseasTransferConsent
+    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 12.dp,
+                shape = shape,
+                ambientColor = TraceColors.primary.copy(alpha = 0.14f),
+                spotColor = TraceColors.primary.copy(alpha = 0.14f),
+            )
             .clip(shape)
-            .background(TraceColors.background)
+            .background(TraceColors.card)
             .then(if (showError) Modifier.border(1.5.dp, TraceColors.wrong, shape) else Modifier)
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 50.dp)
                 .toggleable(value = all, role = Role.Checkbox) { on ->
                     onAgeConfirmed(on)
                     onTermsAccepted(on)
+                    onPrivacyAccepted(on)
                     onOverseasTransferConsent(on)
                 },
             verticalAlignment = Alignment.CenterVertically,
@@ -264,19 +322,21 @@ private fun ConsentBox(
             }
             Text("모두 동의하기", style = TraceType.body2, fontWeight = FontWeight.ExtraBold, color = TraceColors.textPrimary)
         }
-        HorizontalDivider(color = TraceColors.border)
+        HorizontalDivider(color = TraceColors.divider)
         ConsentRow(ageConfirmed, onAgeConfirmed, required = true, label = "만 14세 이상이에요")
-        ConsentRow(termsAccepted, onTermsAccepted, required = true, label = "이용약관과 개인정보 처리방침에 동의해요") {
-            DocLink("약관") { onOpenDocument(LegalDocument.Terms) }
-            DocLink("처리방침") { onOpenDocument(LegalDocument.Privacy) }
+        ConsentRow(termsAccepted, onTermsAccepted, required = true, label = "이용약관 동의") {
+            DocLink { onOpenDocument(LegalDocument.Terms) }
+        }
+        ConsentRow(privacyAccepted, onPrivacyAccepted, required = true, label = "개인정보 처리방침 동의") {
+            DocLink { onOpenDocument(LegalDocument.Privacy) }
         }
         ConsentRow(overseasTransferConsent, onOverseasTransferConsent, required = false, label = "AI 기능을 위한 개인정보 국외 이전") {
-            DocLink("보기", chevron = true) { onOpenDocument(LegalDocument.OverseasTransfer) }
+            DocLink { onOpenDocument(LegalDocument.OverseasTransfer) }
         }
     }
 }
 
-/** 줄 전체를 눌러 체크. 오른쪽 문서 링크는 체크를 바꾸지 않고 문서만 연다. */
+/** 줄 왼쪽을 눌러 체크. 오른쪽 "보기"는 체크를 바꾸지 않고 문서만 연다. */
 @Composable
 private fun ConsentRow(
     checked: Boolean,
@@ -301,41 +361,44 @@ private fun ConsentRow(
             ConsentPill(required)
             Text(label, style = TraceType.body3, color = TraceColors.textPrimary)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = links)
+        Row(content = links)
     }
 }
 
+/** 필수는 연보라 바탕에 보라 글자, 선택은 연한 Baltic 바탕에 진한 Baltic 글자. */
 @Composable
 private fun ConsentPill(required: Boolean) {
     Text(
         if (required) "필수" else "선택",
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (required) TraceColors.wrongSoft else TraceColors.divider)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(if (required) TraceColors.wrongSoft else TraceColors.primarySoft)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
         style = TraceType.micro,
         fontWeight = FontWeight.Bold,
-        color = if (required) TraceColors.wrong else TraceColors.textMuted,
+        color = if (required) TraceColors.wrong else TraceColors.primaryDark,
     )
 }
 
 @Composable
-private fun DocLink(text: String, chevron: Boolean = false, onClick: () -> Unit) {
+private fun DocLink(onClick: () -> Unit) {
+    val color = TraceColors.textMuted
     Row(
-        Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick),
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = TraceType.caption1, color = TraceColors.textMuted)
-        if (chevron) {
-            Canvas(Modifier.size(14.dp)) {
-                val u = size.minDimension / 24f
-                val path = Path().apply {
-                    moveTo(9f * u, 6f * u)
-                    lineTo(15f * u, 12f * u)
-                    lineTo(9f * u, 18f * u)
-                }
-                drawPath(path, TraceColors.textMuted, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        Text("보기", style = TraceType.caption1, color = color)
+        Canvas(Modifier.size(14.dp)) {
+            val u = size.minDimension / 24f
+            val path = Path().apply {
+                moveTo(9f * u, 6f * u)
+                lineTo(15f * u, 12f * u)
+                lineTo(9f * u, 18f * u)
             }
+            drawPath(path, color, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
@@ -350,7 +413,7 @@ private fun CheckMark(color: Color, size: Dp) {
             lineTo(10f * u, 16.5f * u)
             lineTo(18f * u, 7.5f * u)
         }
-        drawPath(path, color, style = Stroke(2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, color, style = Stroke(2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
