@@ -42,6 +42,7 @@
 | `wrongSoft` | `#EFEAF0` | 옅은 오답 면 |
 | `warning` | `#6E6128` | 주의 글자 |
 | `warningSoft` | `#F3EFD6` | 옅은 주의 면 |
+| `danger` | `#B8433A` | 경고 글자와 테두리. 필수 항목을 빠뜨린 안내처럼 바로 고쳐야 할 때만 |
 
 화면 바탕은 `background`, 카드는 `card`, 정답·오답의 큰 글자 면은 `correctFill` / `wrongFill`이다.
 

@@ -129,13 +129,22 @@ fun LoginScreen(
                 showError = showConsentError,
             )
             if (showConsentError) {
-                Text(
-                    "필수 항목 3개에 동의해 주세요.",
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = TraceType.caption1,
-                    fontWeight = FontWeight.Bold,
-                    color = TraceColors.wrong,
-                )
+                // 카드 안 체크 표시와 같은 선(왼쪽 16)에 맞춘다.
+                Row(
+                    Modifier
+                        .padding(start = 16.dp)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WarningMark(TraceColors.danger)
+                    Text(
+                        "필수 항목 3개에 동의해 주세요.",
+                        style = TraceType.caption1,
+                        fontWeight = FontWeight.Bold,
+                        color = TraceColors.danger,
+                    )
+                }
             }
             SignInButton(
                 text = "카카오 로그인",
@@ -294,7 +303,7 @@ private fun ConsentCard(
             )
             .clip(shape)
             .background(TraceColors.card)
-            .then(if (showError) Modifier.border(1.5.dp, TraceColors.wrong, shape) else Modifier)
+            .then(if (showError) Modifier.border(1.5.dp, TraceColors.danger, shape) else Modifier)
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
     ) {
         Row(
@@ -400,6 +409,17 @@ private fun DocLink(onClick: () -> Unit) {
             }
             drawPath(path, color, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
+    }
+}
+
+/** 경고 표시: 채운 동그라미 안에 흰 느낌표. 16 크기. */
+@Composable
+private fun WarningMark(color: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val u = size.minDimension / 24f
+        drawCircle(color, radius = 11f * u)
+        drawLine(Color.White, Offset(12f * u, 6.5f * u), Offset(12f * u, 13.5f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
+        drawCircle(Color.White, radius = 1.6f * u, center = Offset(12f * u, 17.5f * u))
     }
 }
 
