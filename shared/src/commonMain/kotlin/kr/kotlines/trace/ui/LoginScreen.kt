@@ -93,7 +93,22 @@ fun LoginScreen(
                         )
                     }
                     Text(
-                        "출제자가 묻는 것부터 보고,\n풀이가 써지는 과정을 따라가요.",
+                        buildAnnotatedString {
+                            append("풀이 과정을 ")
+                            withStyle(SpanStyle(color = TraceColors.primary)) { append("Trace!") }
+                        },
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = TraceType.title2,
+                        color = TraceColors.textPrimary,
+                    )
+                    Text(
+                        buildAnnotatedString {
+                            val key = SpanStyle(color = TraceColors.primary, fontWeight = FontWeight.Bold)
+                            withStyle(key) { append("How") }
+                            append(" 어떻게 풀까?\n")
+                            withStyle(key) { append("Why") }
+                            append(" 왜 이렇게 풀까?")
+                        },
                         style = TraceType.body1,
                         color = TraceColors.textSecondary,
                     )
