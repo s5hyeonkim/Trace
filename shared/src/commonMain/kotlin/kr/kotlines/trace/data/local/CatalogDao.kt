@@ -73,6 +73,9 @@ interface StudentProblemStateDao {
     @Query("SELECT * FROM student_problem_state WHERE questionId = :questionId")
     suspend fun find(questionId: String): StudentProblemStateEntity?
 
+    @Query("SELECT questionId FROM student_problem_state WHERE status != :notAttempted")
+    suspend fun attemptedQuestionIds(notAttempted: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: StudentProblemStateEntity)
 }

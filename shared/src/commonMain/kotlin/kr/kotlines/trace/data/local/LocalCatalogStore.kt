@@ -8,7 +8,7 @@ import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
 
-class RoomCatalogStore(
+class LocalCatalogStore(
     private val dao: CatalogDao,
 ) : SubjectRepository, CatalogQuestionRepository {
     override suspend fun all(): List<Subject> {

@@ -15,10 +15,10 @@ class LocalStores(
 
 fun openLocalStores(context: Context): LocalStores {
     val db = openTraceDatabase(traceDatabaseBuilder(context))
-    val catalog = RoomCatalogStore(db.catalogDao())
-    val records = RoomLearningRecordStore(db.learningDao())
+    val catalog = LocalCatalogStore(db.catalogDao())
+    val records = LocalLearningRecordStore(db.learningDao())
     return LocalStores(
-        profiles = RoomUserProfileStore(db.userProfileDao()),
+        profiles = LocalUserProfileStore(db.userProfileDao()),
         learning = HomeLearningQueries(records, catalog),
         records = records,
         catalog = catalog,

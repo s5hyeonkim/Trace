@@ -71,6 +71,19 @@ object LearningStats {
         return ResumePoint(session.id, next?.questionId)
     }
 
+    /** 요청한 유형 순서대로. 다 풀었거나 문항이 없어도 0으로 남긴다. */
+    fun unsolvedByType(
+        questions: List<QuestionTypeRef>,
+        attemptedQuestionIds: Set<String>,
+        problemTypeIds: List<String>,
+    ): List<TypeUnsolvedCount> =
+        problemTypeIds.distinct().map { typeId ->
+            TypeUnsolvedCount(
+                problemTypeId = typeId,
+                count = questions.count { it.problemTypeId == typeId && it.questionId !in attemptedQuestionIds },
+            )
+        }
+
     /**
      * 같은 날짜와 학년 오프셋은 항상 같은 문항이다.
      * 학년 오프셋은 [kr.kotlines.trace.ui.SchoolGrade] 선언 순서다.

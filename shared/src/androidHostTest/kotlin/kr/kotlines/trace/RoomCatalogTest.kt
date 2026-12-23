@@ -6,8 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.test.runTest
-import kr.kotlines.trace.data.local.RoomCatalogStore
-import kr.kotlines.trace.data.local.RoomStudentProblemStateStore
+import kr.kotlines.trace.data.local.LocalCatalogStore
+import kr.kotlines.trace.data.local.LocalStudentProblemStateStore
 import kr.kotlines.trace.data.local.TraceDatabase
 import kr.kotlines.trace.data.local.toEntity
 import kr.kotlines.trace.domain.ContentTier
@@ -33,7 +33,7 @@ class RoomCatalogTest {
     fun subjectsKeepCatalogOrderAndEmptyUnitsStayUnavailable() = runTest {
         val db = openMemoryDatabase()
         try {
-            val subjects = ListSubjects(RoomCatalogStore(db.catalogDao()))()
+            val subjects = ListSubjects(LocalCatalogStore(db.catalogDao()))()
             assertEquals(SubjectCatalog.all.map { it.id }, subjects.map { it.id })
             assertEquals(listOf("대수", "미적분Ⅰ"), subjects.first { it.id == SubjectCatalog.MATH }.units.map { it.name })
             assertFalse(subjects.first { it.id == SubjectCatalog.KOREAN }.isAvailable)
@@ -47,7 +47,7 @@ class RoomCatalogTest {
     fun loadQuestionsReturnsPublicSampleOnly() = runTest {
         val db = openMemoryDatabase()
         try {
-            val store = RoomCatalogStore(db.catalogDao())
+            val store = LocalCatalogStore(db.catalogDao())
             store.all()
             val teacher = store.findById("sample-algebra-001")!!.copy(
                 id = "teacher-only",
@@ -60,7 +60,7 @@ class RoomCatalogTest {
             assertTrue(loaded.all { it.contentTier == ContentTier.CONTENT_PUBLIC })
             assertEquals(ContentTier.CONTENT_TEACHER, store.findById("teacher-only")?.contentTier)
             assertEquals(listOf("sample-algebra-003", "teacher-only"), ListTwinQuestions(store)("sample-algebra-001").map { it.id })
-            val states = RoomStudentProblemStateStore(db.studentProblemStateDao())
+            val states = LocalStudentProblemStateStore(db.studentProblemStateDao())
             val missing = ReadStudentProblemStatus(states)("sample-algebra-001")
             assertEquals(StudentProblemStatus.NOT_ATTEMPTED, missing.status)
             assertFalse(missing.markedDifficult)

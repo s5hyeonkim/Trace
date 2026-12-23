@@ -9,4 +9,5 @@ data class UserProfile(
     val privacyAgreedAt: Long,
     val overseasConsentAt: Long?,
     val onboardedAt: Long,
+    val nickname: String? = null,
 )

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "9395ff89cadaf728a9bbaf914dba7aff",
+    "identityHash": "2fb37f4d1223209615bc3000285062fc",
     "entities": [
       {
         "tableName": "subject",
@@ -595,7 +595,7 @@
       },
       {
         "tableName": "exam_session",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `mode` TEXT NOT NULL, `config` TEXT NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `submittedAt` INTEGER, `score` INTEGER, `maxScore` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `mode` TEXT NOT NULL, `config` TEXT NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `submittedAt` INTEGER, `score` INTEGER, `maxScore` INTEGER, `elapsedSec` INTEGER, `explanationUnlockedUntil` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -640,6 +640,16 @@
           {
             "fieldPath": "maxScore",
             "columnName": "maxScore",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "elapsedSec",
+            "columnName": "elapsedSec",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "explanationUnlockedUntil",
+            "columnName": "explanationUnlockedUntil",
             "affinity": "INTEGER"
           }
         ],
@@ -732,7 +742,7 @@
       },
       {
         "tableName": "answer",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionItemId` TEXT NOT NULL, `questionId` TEXT NOT NULL, `choiceNo` INTEGER, `shortAnswer` TEXT, `essayText` TEXT, `markedDifficult` INTEGER NOT NULL, `isCorrect` INTEGER, `score` INTEGER, `gradedBy` TEXT, `answeredAt` INTEGER NOT NULL, `gradedAt` INTEGER, `gradedDay` TEXT, PRIMARY KEY(`sessionItemId`), FOREIGN KEY(`sessionItemId`) REFERENCES `session_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`questionId`) REFERENCES `question`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionItemId` TEXT NOT NULL, `questionId` TEXT NOT NULL, `choiceNo` INTEGER, `shortAnswer` TEXT, `essayText` TEXT, `markedDifficult` INTEGER NOT NULL, `isCorrect` INTEGER, `score` INTEGER, `gradedBy` TEXT, `answeredAt` INTEGER NOT NULL, `gradedAt` INTEGER, `gradedDay` TEXT, `timeSpentSec` INTEGER, PRIMARY KEY(`sessionItemId`), FOREIGN KEY(`sessionItemId`) REFERENCES `session_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`questionId`) REFERENCES `question`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "sessionItemId",
@@ -797,6 +807,11 @@
             "fieldPath": "gradedDay",
             "columnName": "gradedDay",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "timeSpentSec",
+            "columnName": "timeSpentSec",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -852,7 +867,7 @@
       },
       {
         "tableName": "user_profile",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `grade` TEXT NOT NULL, `ageConfirmedAt` INTEGER NOT NULL, `termsAgreedAt` INTEGER NOT NULL, `privacyAgreedAt` INTEGER NOT NULL, `overseasConsentAt` INTEGER, `onboardedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `grade` TEXT NOT NULL, `ageConfirmedAt` INTEGER NOT NULL, `termsAgreedAt` INTEGER NOT NULL, `privacyAgreedAt` INTEGER NOT NULL, `overseasConsentAt` INTEGER, `onboardedAt` INTEGER NOT NULL, `nickname` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -900,6 +915,11 @@
             "columnName": "onboardedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "nickname",
+            "columnName": "nickname",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -912,7 +932,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9395ff89cadaf728a9bbaf914dba7aff')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2fb37f4d1223209615bc3000285062fc')"
     ]
   }
 }

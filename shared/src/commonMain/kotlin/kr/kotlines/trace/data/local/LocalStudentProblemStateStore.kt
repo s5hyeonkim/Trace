@@ -4,7 +4,7 @@ import kr.kotlines.trace.data.StudentProblemStateRepository
 import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.StudentProblemStatus
 
-class RoomStudentProblemStateStore(
+class LocalStudentProblemStateStore(
     private val dao: StudentProblemStateDao,
 ) : StudentProblemStateRepository {
     override suspend fun read(questionId: String): StudentProblemState {
@@ -25,4 +25,7 @@ class RoomStudentProblemStateStore(
     override suspend fun setMarkedDifficult(questionId: String, markedDifficult: Boolean, updatedAt: Long) {
         save(questionId, read(questionId).copy(markedDifficult = markedDifficult), updatedAt)
     }
+
+    override suspend fun attemptedQuestionIds(): Set<String> =
+        dao.attemptedQuestionIds(StudentProblemStatus.NOT_ATTEMPTED.name).toSet()
 }

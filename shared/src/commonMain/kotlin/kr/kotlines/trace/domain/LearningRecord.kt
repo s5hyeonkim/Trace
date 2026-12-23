@@ -3,6 +3,7 @@ package kr.kotlines.trace.domain
 enum class SessionMode(val stored: String) {
     Practice("practice"),
     Exam("exam"),
+    Quick("quick"),
     ;
 
     companion object {
@@ -40,6 +41,9 @@ data class ExamSession(
     val submittedAt: Long?,
     val score: Int?,
     val maxScore: Int?,
+    /** 간편 채점은 학생이 적은 초. 연습·시험 보기는 앱이 잰 초. */
+    val elapsedSec: Int? = null,
+    val explanationUnlockedUntil: Long? = null,
 )
 
 data class SessionItem(
@@ -63,6 +67,8 @@ data class GradedAnswerWrite(
     val gradedBy: GradedBy? = null,
     val answeredAt: Long,
     val gradedAt: Long? = null,
+    /** 연습·시험 보기에서 그 문항이 화면에 떠 있던 시간의 합. 간편 채점은 없다. */
+    val timeSpentSec: Int? = null,
 )
 
 data class PracticeCounts(
@@ -89,4 +95,34 @@ data class TodayPick(
 data class UnitGraded(
     val unitId: String,
     val gradedAt: Long,
+)
+
+/** 공개 문항 하나와 그 유형. 안 푼 수를 셀 때 쓴다. */
+data class QuestionTypeRef(
+    val questionId: String,
+    val problemTypeId: String,
+)
+
+data class TypeUnsolvedCount(
+    val problemTypeId: String,
+    val count: Int,
+)
+
+/** 세션 한 문항의 제출 답. 객관식 [choiceNo]는 1부터다. 서술형은 자기 채점이다. */
+data class SessionAnswer(
+    val sessionItemId: String,
+    val choiceNo: Int? = null,
+    val shortAnswer: String? = null,
+    val essayText: String? = null,
+    val essayAnswerCorrect: Boolean? = null,
+    val metCriteria: Set<Int> = emptySet(),
+    val markedDifficult: Boolean = false,
+    val timeSpentSec: Int? = null,
+)
+
+data class GradedSession(
+    val sessionId: String,
+    /** 서술형이 자기 채점 전이면 null이다. 화면은 그때 총점을 "서술형 대기"로 보여 준다. */
+    val score: Int?,
+    val maxScore: Int,
 )
