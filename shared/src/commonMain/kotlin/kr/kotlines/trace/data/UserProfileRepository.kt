@@ -6,4 +6,7 @@ import kr.kotlines.trace.domain.UserProfile
 interface UserProfileRepository {
     suspend fun current(): UserProfile?
     suspend fun save(profile: UserProfile)
+
+    /** 프로필 행이 없으면 만들지 않는다. */
+    suspend fun setNickname(nickname: String?)
 }

@@ -45,6 +45,46 @@ interface LearningDao {
         if (wrong != null) upsertWrong(wrong)
     }
 
+    @Transaction
+    suspend fun gradeSession(
+        rows: List<GradedRow>,
+        sessionId: String,
+        status: String,
+        submittedAt: Long,
+        score: Int?,
+        maxScore: Int,
+        elapsedSec: Int?,
+    ) {
+        for (row in rows) recordGraded(row.answer, row.state, row.wrong, row.clearWrong)
+        markGraded(sessionId, status, submittedAt, score, maxScore, elapsedSec)
+    }
+
+    @Query(
+        """
+        UPDATE exam_session
+        SET status = :status, submittedAt = :submittedAt, score = :score, maxScore = :maxScore,
+            elapsedSec = :elapsedSec
+        WHERE id = :id
+        """,
+    )
+    suspend fun markGraded(
+        id: String,
+        status: String,
+        submittedAt: Long,
+        score: Int?,
+        maxScore: Int,
+        elapsedSec: Int?,
+    )
+
+    @Query("UPDATE exam_session SET explanationUnlockedUntil = :until WHERE id = :sessionId")
+    suspend fun setExplanationUnlockedUntil(sessionId: String, until: Long?)
+
+    @Query("UPDATE exam_session SET elapsedSec = :elapsedSec WHERE id = :sessionId")
+    suspend fun setElapsedSec(sessionId: String, elapsedSec: Int?)
+
+    @Query("SELECT * FROM answer WHERE sessionItemId = :sessionItemId")
+    suspend fun answer(sessionItemId: String): AnswerEntity?
+
     @Query("SELECT * FROM session_item WHERE sessionId = :sessionId ORDER BY orderNo")
     suspend fun items(sessionId: String): List<SessionItemEntity>
 
@@ -70,6 +110,13 @@ interface LearningDao {
     @Query("SELECT questionId FROM answer WHERE gradedDay = :day")
     suspend fun solvedOn(day: String): List<String>
 }
+
+data class GradedRow(
+    val answer: AnswerEntity,
+    val state: StudentProblemStateEntity?,
+    val wrong: WrongNoteEntity?,
+    val clearWrong: Boolean,
+)
 
 @Dao
 interface UserProfileDao {

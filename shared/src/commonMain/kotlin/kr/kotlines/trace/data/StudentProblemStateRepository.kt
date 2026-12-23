@@ -7,4 +7,7 @@ interface StudentProblemStateRepository {
     suspend fun read(questionId: String): StudentProblemState
     suspend fun save(questionId: String, state: StudentProblemState, updatedAt: Long)
     suspend fun setMarkedDifficult(questionId: String, markedDifficult: Boolean, updatedAt: Long)
+
+    /** 맞음·틀림이 있는 문항. 행이 없거나 안 풀었으면 빠진다. */
+    suspend fun attemptedQuestionIds(): Set<String>
 }

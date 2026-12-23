@@ -1,8 +1,8 @@
 package kr.kotlines.trace
 
 import kotlinx.coroutines.test.runTest
-import kr.kotlines.trace.data.local.RoomCatalogStore
-import kr.kotlines.trace.data.local.RoomWrongNoteStore
+import kr.kotlines.trace.data.local.LocalCatalogStore
+import kr.kotlines.trace.data.local.LocalWrongNoteStore
 import kr.kotlines.trace.domain.usecase.ListWrongNotes
 import kr.kotlines.trace.domain.usecase.RecordPracticeResult
 import kr.kotlines.trace.domain.SubjectCatalog
@@ -19,8 +19,8 @@ class RoomWrongNoteTest {
     fun wrongAnswerKeepsOneRowAndCorrectAnswerDeletesIt() = runTest {
         val db = openMemoryDatabase()
         try {
-            val catalog = RoomCatalogStore(db.catalogDao())
-            val notes = RoomWrongNoteStore(db.wrongNoteDao())
+            val catalog = LocalCatalogStore(db.catalogDao())
+            val notes = LocalWrongNoteStore(db.wrongNoteDao())
             val record = RecordPracticeResult(notes) { 1_700_000_000_000 }
             val question = catalog.publicQuestions(SubjectCatalog.MATH, null).first()
             val answer = question.answerIndex!!
