@@ -3,6 +3,7 @@ package kr.kotlines.trace
 import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.ShortAnswerMatch
+import kr.kotlines.trace.domain.SubjectCatalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,8 +26,8 @@ class ProblemModelTest {
     }
 
     @Test
-    fun subunitNumbersKeepGaps() {
-        val numbers = SampleQuestions.all.filter { it.subunitId == "sub-al-log" }.map { it.number }
+    fun unitNumbersKeepGaps() {
+        val numbers = SampleQuestions.all.filter { it.unitId == SubjectCatalog.MATH_ALGEBRA_EXP_LOG }.map { it.number }
         assertEquals(listOf(1, 3, 5), numbers)
         assertFalse(2 in numbers)
     }

@@ -13,7 +13,7 @@ class LocalCatalogStore(
 ) : SubjectRepository, CatalogQuestionRepository {
     override suspend fun all(): List<Subject> {
         seedIfEmpty()
-        return subjectsFrom(dao.subjects(), dao.units())
+        return subjectsFrom(dao.subjects(), dao.courses(), dao.units())
     }
 
     override suspend fun publicQuestions(subjectId: String, unitId: String?): List<Question> {
@@ -21,7 +21,6 @@ class LocalCatalogStore(
         return dao.questions(subjectId, ContentTier.CONTENT_PUBLIC.name)
             .map { it.toDomain() }
             .filter { unitId == null || it.unitId == unitId }
-            .sortedWith(compareBy({ it.unitId }, { it.number }))
     }
 
     override suspend fun findById(id: String): Question? {
@@ -37,13 +36,23 @@ class LocalCatalogStore(
 
     private suspend fun seedIfEmpty() {
         if (dao.subjectCount() > 0) return
+        var courseOrder = 0
+        var unitOrder = 0
         dao.insertCatalog(
             subjects = SubjectCatalog.all.map { SubjectEntity(it.id, it.name) },
+            courses = SubjectCatalog.all.flatMap { subject ->
+                subject.courses.map { course ->
+                    CourseEntity(course.id, subject.id, course.name, courseOrder++)
+                }
+            },
             units = SubjectCatalog.all.flatMap { subject ->
-                subject.units.map { CurriculumUnitEntity(it.id, subject.id, it.name) }
+                subject.courses.flatMap { course ->
+                    course.units.map { unit ->
+                        CurriculumUnitEntity(unit.id, course.id, unit.name, unitOrder++)
+                    }
+                }
             },
             questions = SampleQuestions.all.map { it.toEntity() },
-            subunits = SampleQuestions.subunits.map { it.toEntity() },
             problemTypes = SampleQuestions.problemTypes.map { it.toEntity() },
             baseProblems = SampleQuestions.baseProblems.map { it.toEntity() },
         )

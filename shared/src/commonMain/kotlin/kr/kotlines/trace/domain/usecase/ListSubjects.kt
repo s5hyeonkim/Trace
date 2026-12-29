@@ -17,13 +17,28 @@ class ListSubjects(
                 if (index == -1) order.size else index
             }
             .map { subject ->
-                val unitOrder = SubjectCatalog.find(subject.id)?.units?.map { it.id }.orEmpty()
-                if (unitOrder.isEmpty()) subject
+                val catalog = SubjectCatalog.find(subject.id) ?: return@map subject
+                val courseOrder = catalog.courses.map { it.id }
+                if (courseOrder.isEmpty()) subject
                 else subject.copy(
-                    units = subject.units.sortedBy { unit ->
-                        val index = unitOrder.indexOf(unit.id)
-                        if (index == -1) unitOrder.size else index
-                    },
+                    courses = subject.courses
+                        .sortedBy { course ->
+                            val index = courseOrder.indexOf(course.id)
+                            if (index == -1) courseOrder.size else index
+                        }
+                        .map { course ->
+                            val unitOrder = catalog.courses
+                                .firstOrNull { it.id == course.id }
+                                ?.units
+                                ?.map { it.id }
+                                .orEmpty()
+                            course.copy(
+                                units = course.units.sortedBy { unit ->
+                                    val index = unitOrder.indexOf(unit.id)
+                                    if (index == -1) unitOrder.size else index
+                                },
+                            )
+                        },
                 )
             }
     }
