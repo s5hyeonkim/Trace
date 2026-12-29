@@ -9,28 +9,22 @@ import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.ShortAnswerMatch
-import kr.kotlines.trace.domain.Subunit
 import kr.kotlines.trace.domain.SubjectCatalog
 
 /** 직접 작성한 예시. 기출·사설 문제 원문이 아니다. */
 object SampleQuestions {
-    val subunits: List<Subunit> = listOf(
-        Subunit(id = "sub-al-log", unitId = SubjectCatalog.MATH_ALGEBRA, name = "로그"),
-        Subunit(id = "sub-ca-deriv", unitId = SubjectCatalog.MATH_CALCULUS_1, name = "미분계수"),
-    )
-
     val problemTypes: List<ProblemType> = listOf(
         ProblemType(
             id = "pt-al-log",
-            subjectId = SubjectCatalog.MATH,
+            unitId = SubjectCatalog.MATH_ALGEBRA_EXP_LOG,
             name = "로그의 뜻과 성질",
-            achievementStandard = "12대수01-04",
+            achievementCodes = listOf("[12대수01-04]"),
         ),
         ProblemType(
             id = "pt-ca-deriv-def",
-            subjectId = SubjectCatalog.MATH,
+            unitId = SubjectCatalog.MATH_CALCULUS_1_DIFF,
             name = "미분계수",
-            achievementStandard = "12미적Ⅰ-02-01",
+            achievementCodes = listOf("[12미적Ⅰ-02-01]"),
         ),
     )
 
@@ -56,8 +50,7 @@ object SampleQuestions {
         Question(
             id = "sample-algebra-001",
             subjectId = SubjectCatalog.MATH,
-            unitId = SubjectCatalog.MATH_ALGEBRA,
-            subunitId = "sub-al-log",
+            unitId = SubjectCatalog.MATH_ALGEBRA_EXP_LOG,
             number = 1,
             problemTypeId = "pt-al-log",
             baseProblemId = "bp-log-value",
@@ -75,8 +68,7 @@ object SampleQuestions {
         Question(
             id = "sample-algebra-003",
             subjectId = SubjectCatalog.MATH,
-            unitId = SubjectCatalog.MATH_ALGEBRA,
-            subunitId = "sub-al-log",
+            unitId = SubjectCatalog.MATH_ALGEBRA_EXP_LOG,
             number = 3,
             problemTypeId = "pt-al-log",
             baseProblemId = "bp-log-value",
@@ -91,8 +83,7 @@ object SampleQuestions {
         Question(
             id = "sample-algebra-essay",
             subjectId = SubjectCatalog.MATH,
-            unitId = SubjectCatalog.MATH_ALGEBRA,
-            subunitId = "sub-al-log",
+            unitId = SubjectCatalog.MATH_ALGEBRA_EXP_LOG,
             number = 5,
             problemTypeId = "pt-al-log",
             baseProblemId = "bp-log-reason",
@@ -114,8 +105,7 @@ object SampleQuestions {
         Question(
             id = "sample-calculus1-001",
             subjectId = SubjectCatalog.MATH,
-            unitId = SubjectCatalog.MATH_CALCULUS_1,
-            subunitId = "sub-ca-deriv",
+            unitId = SubjectCatalog.MATH_CALCULUS_1_DIFF,
             number = 1,
             problemTypeId = "pt-ca-deriv-def",
             baseProblemId = "bp-deriv-value",
@@ -133,8 +123,7 @@ object SampleQuestions {
         Question(
             id = "sample-calculus1-003",
             subjectId = SubjectCatalog.MATH,
-            unitId = SubjectCatalog.MATH_CALCULUS_1,
-            subunitId = "sub-ca-deriv",
+            unitId = SubjectCatalog.MATH_CALCULUS_1_DIFF,
             number = 3,
             problemTypeId = "pt-ca-deriv-def",
             baseProblemId = "bp-deriv-value",

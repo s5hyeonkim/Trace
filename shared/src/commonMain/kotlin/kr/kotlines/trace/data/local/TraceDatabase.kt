@@ -8,8 +8,8 @@ import androidx.room.RoomDatabaseConstructor
 @Database(
     entities = [
         SubjectEntity::class,
+        CourseEntity::class,
         CurriculumUnitEntity::class,
-        SubunitEntity::class,
         ProblemTypeEntity::class,
         BaseProblemEntity::class,
         QuestionEntity::class,

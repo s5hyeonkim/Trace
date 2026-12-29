@@ -272,7 +272,7 @@ private fun SubjectListScreen(onSubjectClick: (Subject) -> Unit) {
                 Column(Modifier.padding(16.dp)) {
                     Text(subject.name, style = TraceType.title3, color = TraceColors.textPrimary)
                     Text(
-                        if (subject.isAvailable) subject.units.joinToString(" · ") { it.name } else "준비 중",
+                        if (subject.isAvailable) subject.courses.joinToString(" · ") { it.name } else "준비 중",
                         style = TraceType.body3,
                         color = TraceColors.textSecondary,
                     )

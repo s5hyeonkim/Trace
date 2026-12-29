@@ -120,7 +120,7 @@ class LearningRecordRoomTest {
             assertEquals(2, counts.total)
             assertEquals(1, counts.thisWeek)
             val shares = home.unitShares()
-            assertEquals(listOf("math-algebra", "math-calculus-1"), shares.map { it.unitId })
+            assertEquals(listOf("math-algebra-exp-log", "math-calculus-1-diff"), shares.map { it.unitId })
             assertEquals(listOf(0.5, 0.5), shares.map { it.ratio })
             assertEquals(0, home.streak())
         } finally {

@@ -13,7 +13,21 @@ import kotlin.test.assertTrue
 class DomainTest {
     @Test
     fun catalogHasOnlyMathUnitsFilled() {
-        assertEquals(listOf("대수", "미적분Ⅰ"), SubjectCatalog.math.units.map { it.name })
+        assertEquals(listOf("대수", "미적분Ⅰ", "확률과 통계"), SubjectCatalog.math.courses.map { it.name })
+        assertEquals(
+            listOf(
+                "지수함수와 로그함수",
+                "삼각함수",
+                "수열",
+                "함수의 극한과 연속",
+                "미분",
+                "적분",
+                "경우의 수",
+                "확률",
+                "통계",
+            ),
+            SubjectCatalog.math.units.map { it.name },
+        )
         assertFalse(SubjectCatalog.korean.isAvailable)
         assertFalse(SubjectCatalog.english.isAvailable)
     }
@@ -35,8 +49,8 @@ class DomainTest {
     @Test
     fun repositoryFiltersByUnit() {
         val repo = InMemoryQuestionRepository(SampleQuestions.all)
-        assertEquals(3, repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA).size)
-        assertEquals(listOf(1, 3, 5), repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA).map { it.number })
+        assertEquals(3, repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA_EXP_LOG).size)
+        assertEquals(listOf(1, 3, 5), repo.questionsFor(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA_EXP_LOG).map { it.number })
         assertEquals(5, repo.questionsFor(SubjectCatalog.MATH).size)
         assertTrue(repo.questionsFor(SubjectCatalog.KOREAN).isEmpty())
     }

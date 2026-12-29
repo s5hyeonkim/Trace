@@ -6,9 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.test.runTest
+import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.data.local.LocalCatalogStore
 import kr.kotlines.trace.data.local.LocalStudentProblemStateStore
 import kr.kotlines.trace.data.local.TraceDatabase
+import kr.kotlines.trace.data.local.toDomain
 import kr.kotlines.trace.data.local.toEntity
 import kr.kotlines.trace.domain.ContentTier
 import kr.kotlines.trace.domain.StudentProblemState
@@ -35,7 +37,17 @@ class RoomCatalogTest {
         try {
             val subjects = ListSubjects(LocalCatalogStore(db.catalogDao()))()
             assertEquals(SubjectCatalog.all.map { it.id }, subjects.map { it.id })
-            assertEquals(listOf("대수", "미적분Ⅰ"), subjects.first { it.id == SubjectCatalog.MATH }.units.map { it.name })
+            val math = subjects.first { it.id == SubjectCatalog.MATH }
+            assertEquals(listOf("대수", "미적분Ⅰ", "확률과 통계"), math.courses.map { it.name })
+            assertEquals(SubjectCatalog.math.units.map { it.id }, math.units.map { it.id })
+            assertEquals(9, math.units.size)
+            assertEquals(emptyList(), db.catalogDao().problemTypes().filter { type ->
+                type.unitId !in SampleQuestions.problemTypes.map { it.unitId }
+            })
+            assertEquals(
+                listOf("[12대수01-04]"),
+                db.catalogDao().problemTypes().first { it.id == "pt-al-log" }.toDomain().achievementCodes,
+            )
             assertFalse(subjects.first { it.id == SubjectCatalog.KOREAN }.isAvailable)
             assertFalse(subjects.first { it.id == SubjectCatalog.ENGLISH }.isAvailable)
         } finally {
@@ -55,7 +67,7 @@ class RoomCatalogTest {
                 contentTier = ContentTier.CONTENT_TEACHER,
             )
             db.catalogDao().insertQuestions(listOf(teacher.toEntity()))
-            val loaded = LoadQuestions(store)(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA)
+            val loaded = LoadQuestions(store)(SubjectCatalog.MATH, SubjectCatalog.MATH_ALGEBRA_EXP_LOG)
             assertEquals(listOf("sample-algebra-001", "sample-algebra-003", "sample-algebra-essay"), loaded.map { it.id })
             assertTrue(loaded.all { it.contentTier == ContentTier.CONTENT_PUBLIC })
             assertEquals(ContentTier.CONTENT_TEACHER, store.findById("teacher-only")?.contentTier)

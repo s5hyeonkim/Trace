@@ -67,7 +67,7 @@ data class EssayGrade(
     val answerAwarded: Boolean,
 )
 
-/** 소단원 격자에서 학생에게 보이는 풀이 상태. 어려움 표시는 여기 넣지 않는다. */
+/** 문항 격자에서 학생에게 보이는 풀이 상태. 어려움 표시는 여기 넣지 않는다. */
 @Serializable
 enum class StudentProblemStatus {
     NOT_ATTEMPTED,
@@ -87,8 +87,7 @@ data class Question(
     val id: String,
     val subjectId: String,
     val unitId: String,
-    val subunitId: String,
-    /** 소단원 안 배포 번호. 빈 번호는 건너뛴다. */
+    /** 대단원 안 배포 번호. 빈 번호는 건너뛴다. */
     val number: Int,
     val problemTypeId: String,
     val baseProblemId: String,
@@ -270,9 +269,10 @@ private fun absLong(value: Long): Long? = when {
 @Serializable
 data class ProblemType(
     val id: String,
-    val subjectId: String,
+    val unitId: String,
     val name: String,
-    val achievementStandard: String,
+    /** 성취기준 코드. 학생 화면에는 보이지 않는다. */
+    val achievementCodes: List<String>,
 )
 
 @Serializable
@@ -280,13 +280,6 @@ data class BaseProblem(
     val id: String,
     val problemTypeId: String,
     val statement: String,
-)
-
-@Serializable
-data class Subunit(
-    val id: String,
-    val unitId: String,
-    val name: String,
 )
 
 data class GradeResult(
