@@ -7,8 +7,10 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
+fun traceDatabasePath(): String = documentDirectory() + "/trace.db"
+
 fun traceDatabaseBuilder(): RoomDatabase.Builder<TraceDatabase> =
-    Room.databaseBuilder<TraceDatabase>(name = documentDirectory() + "/trace.db")
+    Room.databaseBuilder<TraceDatabase>(name = traceDatabasePath())
 
 @OptIn(ExperimentalForeignApi::class)
 private fun documentDirectory(): String {

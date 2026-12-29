@@ -48,6 +48,10 @@ class RoomCatalogTest {
                 listOf("[12대수01-04]"),
                 db.catalogDao().problemTypes().first { it.id == "pt-al-log" }.toDomain().achievementCodes,
             )
+            assertEquals(
+                SampleQuestions.problemTypes.map { it.id }.toSet(),
+                LocalCatalogStore(db.catalogDao()).problemTypes().map { it.id }.toSet(),
+            )
             assertFalse(subjects.first { it.id == SubjectCatalog.KOREAN }.isAvailable)
             assertFalse(subjects.first { it.id == SubjectCatalog.ENGLISH }.isAvailable)
         } finally {

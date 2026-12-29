@@ -38,8 +38,10 @@ import kr.kotlines.trace.data.InMemoryWrongNoteStore
 import kr.kotlines.trace.data.LearningRecordRepository
 import kr.kotlines.trace.data.QuestionRepository
 import kr.kotlines.trace.data.SampleQuestions
+import kr.kotlines.trace.data.StudentProblemStateRepository
 import kr.kotlines.trace.data.UserProfileRepository
 import kr.kotlines.trace.data.WrongNoteStore
+import kr.kotlines.trace.domain.GENERATE_POINTS
 import kr.kotlines.trace.domain.GradedAnswerWrite
 import kr.kotlines.trace.domain.GradedBy
 import kr.kotlines.trace.domain.GradeResult
@@ -48,7 +50,11 @@ import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
+import kr.kotlines.trace.domain.usecase.GenerateBoard
+import kr.kotlines.trace.domain.usecase.GenerateStart
 import kr.kotlines.trace.domain.usecase.HomeLearningQueries
+import kr.kotlines.trace.domain.usecase.LoadGenerateBoard
+import kr.kotlines.trace.domain.usecase.StartGenerateSession
 import kr.kotlines.trace.domain.usecase.epochMillis
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -58,6 +64,7 @@ fun TraceApp(
     learning: HomeLearningQueries? = null,
     records: LearningRecordRepository? = null,
     catalog: CatalogQuestionRepository? = null,
+    states: StudentProblemStateRepository? = null,
     repository: QuestionRepository = remember {
         InMemoryQuestionRepository(
             SampleQuestions.all.filter { it.kind == QuestionKind.MULTIPLE_CHOICE },
@@ -72,29 +79,65 @@ fun TraceApp(
     var homeReload by remember { mutableStateOf(0) }
     var solveQuestions by remember { mutableStateOf<List<Question>>(emptyList()) }
     var sessionItems by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var generateBoard by remember { mutableStateOf<GenerateBoard?>(null) }
+    var selectedUnitIds by remember { mutableStateOf(SubjectCatalog.math.units.map { it.id }.toSet()) }
+    var enabledTypeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedPoints by remember { mutableStateOf(GENERATE_POINTS.toSet()) }
+    var generateShortage by remember { mutableStateOf(false) }
+    var generateReady by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val homeQuery = rememberTextFieldState()
 
     LaunchedEffect(profiles) {
-        profiles.current()?.let { auth = it.toAuthOnboarding() }
+        try {
+            profiles.current()?.let { auth = it.toAuthOnboarding() }
+        } catch (_: Throwable) {
+            auth = AuthOnboarding()
+        }
         profileReady = true
     }
 
     val route = nav.route
     LaunchedEffect(route, catalog, records) {
         val solve = route as? TraceRoute.Solve ?: return@LaunchedEffect
+        val store = records
+        val sessionId = solve.sessionId
+        if (sessionId != null && store != null && catalog != null) {
+            val items = store.items(sessionId).sortedBy { it.orderNo }
+            solveQuestions = items.mapNotNull { catalog.findById(it.questionId) }
+            sessionItems = items.associate { it.questionId to it.id }
+            return@LaunchedEffect
+        }
         val questions = catalog?.publicQuestions(solve.subjectId, solve.unitId)
             ?: repository.questionsFor(solve.subjectId, solve.unitId)
         solveQuestions = questions
-        val store = records
         if (store != null && questions.isNotEmpty()) {
-            val sessionId = store.startSession(
+            val startedId = store.startSession(
                 mode = SessionMode.Practice,
                 configJson = "{}",
                 questionIds = questions.map { it.id },
                 startedAt = epochMillis(),
             )
-            sessionItems = store.items(sessionId).associate { it.questionId to it.id }
+            sessionItems = store.items(startedId).associate { it.questionId to it.id }
+        }
+    }
+
+    LaunchedEffect(profileReady, auth.step, nav.tab, route, homeReload, catalog, states) {
+        val questions = catalog
+        val problemStates = states
+        if (!profileReady || auth.step != AuthStep.Done || questions == null || problemStates == null) {
+            return@LaunchedEffect
+        }
+        if (nav.tab != TraceTab.Exam || route !is TraceRoute.Root) return@LaunchedEffect
+        val board = try {
+            LoadGenerateBoard(questions, problemStates)()
+        } catch (_: Throwable) {
+            return@LaunchedEffect
+        }
+        generateBoard = board
+        if (!generateReady) {
+            enabledTypeIds = board.types.map { it.id }.toSet()
+            generateReady = true
         }
     }
 
@@ -103,7 +146,11 @@ fun TraceApp(
         val questions = catalog
         if (!profileReady || auth.step != AuthStep.Done || queries == null || questions == null) return@LaunchedEffect
         if (nav.tab != TraceTab.Home || route !is TraceRoute.Root) return@LaunchedEffect
-        homeSnapshot = loadHome(queries, questions, auth.grade?.ordinal ?: 0)
+        homeSnapshot = try {
+            loadHome(queries, questions, auth.grade?.ordinal ?: 0)
+        } catch (_: Throwable) {
+            return@LaunchedEffect
+        }
     }
 
     TraceTheme {
@@ -235,9 +282,88 @@ fun TraceApp(
                             )
                         }
                     }
-                    nav.tab == TraceTab.Exam -> SubjectListScreen(
-                        onSubjectClick = { nav = nav.push(TraceRoute.Solve(it.id)) },
-                    )
+                    nav.tab == TraceTab.Exam -> {
+                        val board = generateBoard
+                        if (board == null) {
+                            Box(Modifier.fillMaxSize().background(TraceColors.background))
+                        } else {
+                            GenerateScreen(
+                                subject = SubjectCatalog.math,
+                                types = board.types,
+                                counts = board.counts(selectedUnitIds),
+                                selectedUnitIds = selectedUnitIds,
+                                enabledTypeIds = enabledTypeIds,
+                                selectedPoints = selectedPoints,
+                                shortage = generateShortage,
+                                onToggleUnit = { unitId ->
+                                    generateShortage = false
+                                    selectedUnitIds = selectedUnitIds.toggle(unitId)
+                                    val unitTypeIds = board.types.filter { it.unitId == unitId }.map { it.id }
+                                    if (unitId in selectedUnitIds) {
+                                        enabledTypeIds = enabledTypeIds + unitTypeIds
+                                    }
+                                },
+                                onToggleType = { typeId ->
+                                    generateShortage = false
+                                    enabledTypeIds = enabledTypeIds.toggle(typeId)
+                                },
+                                onTogglePoints = { points ->
+                                    generateShortage = false
+                                    selectedPoints = selectedPoints.toggle(points)
+                                },
+                                onStartPractice = {
+                                    startGenerate(
+                                        mode = SessionMode.Practice,
+                                        catalog = catalog,
+                                        states = states,
+                                        records = records,
+                                        unitIds = selectedUnitIds,
+                                        typeIds = enabledTypeIds.intersect(
+                                            board.types.filter { it.unitId in selectedUnitIds }.map { it.id }.toSet(),
+                                        ),
+                                        points = selectedPoints,
+                                        scope = scope,
+                                        onShortage = { generateShortage = true },
+                                        onStarted = { sessionId, firstQuestionId ->
+                                            generateShortage = false
+                                            nav = nav.push(
+                                                TraceRoute.Solve(
+                                                    subjectId = SubjectCatalog.MATH,
+                                                    questionId = firstQuestionId,
+                                                    sessionId = sessionId,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                },
+                                onStartExam = {
+                                    startGenerate(
+                                        mode = SessionMode.Exam,
+                                        catalog = catalog,
+                                        states = states,
+                                        records = records,
+                                        unitIds = selectedUnitIds,
+                                        typeIds = enabledTypeIds.intersect(
+                                            board.types.filter { it.unitId in selectedUnitIds }.map { it.id }.toSet(),
+                                        ),
+                                        points = selectedPoints,
+                                        scope = scope,
+                                        onShortage = { generateShortage = true },
+                                        onStarted = { sessionId, firstQuestionId ->
+                                            generateShortage = false
+                                            nav = nav.push(
+                                                TraceRoute.Solve(
+                                                    subjectId = SubjectCatalog.MATH,
+                                                    questionId = firstQuestionId,
+                                                    sessionId = sessionId,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
                     nav.tab == TraceTab.Ai -> TabPlaceholder(TraceTab.Ai.label)
                     nav.tab == TraceTab.WrongNotes -> WrongNoteScreen(
                         questions = wrongNotes.wrongQuestionIds().mapNotNull(repository::findById),
@@ -256,28 +382,39 @@ private fun TabPlaceholder(title: String) {
     }
 }
 
-@Composable
-private fun SubjectListScreen(onSubjectClick: (Subject) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { Text("시험지", style = TraceType.title2, color = TraceColors.textPrimary) }
-        items(SubjectCatalog.all, key = { it.id }) { subject ->
-            TraceCard(
-                modifier = Modifier.fillMaxWidth().clickable(enabled = subject.isAvailable) {
-                    onSubjectClick(subject)
-                },
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(subject.name, style = TraceType.title3, color = TraceColors.textPrimary)
-                    Text(
-                        if (subject.isAvailable) subject.courses.joinToString(" · ") { it.name } else "준비 중",
-                        style = TraceType.body3,
-                        color = TraceColors.textSecondary,
-                    )
-                }
-            }
+private fun <T> Set<T>.toggle(value: T): Set<T> = if (value in this) this - value else this + value
+
+private fun startGenerate(
+    mode: SessionMode,
+    catalog: CatalogQuestionRepository?,
+    states: StudentProblemStateRepository?,
+    records: LearningRecordRepository?,
+    unitIds: Set<String>,
+    typeIds: Set<String>,
+    points: Set<Int>,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onShortage: () -> Unit,
+    onStarted: (sessionId: String, firstQuestionId: String) -> Unit,
+) {
+    val questions = catalog ?: return
+    val problemStates = states ?: return
+    val store = records ?: return
+    scope.launch {
+        val result = try {
+            StartGenerateSession(questions, problemStates, store)(
+                mode = mode,
+                unitIds = unitIds,
+                problemTypeIds = typeIds,
+                points = points,
+                startedAt = epochMillis(),
+            )
+        } catch (_: Throwable) {
+            return@launch
+        }
+        when (result) {
+            GenerateStart.Shortage -> onShortage()
+            GenerateStart.NoSelection -> Unit
+            is GenerateStart.Started -> onStarted(result.sessionId, result.questions.first().id)
         }
     }
 }
@@ -302,6 +439,20 @@ private fun SolveScreen(
     ) {
         if (subject == null || question == null) {
             Text("풀 문항이 없습니다.", style = TraceType.body1, color = TraceColors.textPrimary)
+        } else if (question.kind != QuestionKind.MULTIPLE_CHOICE) {
+            Text(question.prompt, style = TraceType.title3, color = TraceColors.textPrimary)
+            Text(
+                "이 문항은 시험 보기 화면에서 풉니다.",
+                style = TraceType.body2,
+                color = TraceColors.textSecondary,
+            )
+            if (index < questions.lastIndex) {
+                TraceButton(
+                    text = "다음 문항",
+                    size = TraceButtonSize.Medium,
+                    onClick = { index += 1 },
+                )
+            }
         } else {
             Text(question.prompt, style = TraceType.title3, color = TraceColors.textPrimary)
             question.choices.forEachIndexed { i, choice ->
