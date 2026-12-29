@@ -3,6 +3,7 @@ package kr.kotlines.trace
 import kr.kotlines.trace.domain.ExamSession
 import kr.kotlines.trace.domain.KoreaTime
 import kr.kotlines.trace.domain.LearningStats
+import kr.kotlines.trace.domain.QuestionTypeRef
 import kr.kotlines.trace.domain.SessionItem
 import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.SessionStatus
@@ -134,6 +135,18 @@ class LearningStatsTest {
         val withOverseas = finished.copy(overseasTransferConsent = true).toUserProfile(now)
         assertEquals(now, withOverseas.overseasConsentAt)
         assertTrue(withOverseas.toAuthOnboarding().overseasTransferConsent)
+    }
+
+    @Test
+    fun unsolvedCountSkipsAttemptedQuestionsAndKeepsZeroTypes() {
+        val questions = listOf(
+            QuestionTypeRef("a", "log"),
+            QuestionTypeRef("b", "log"),
+            QuestionTypeRef("c", "deriv"),
+        )
+        val counts = LearningStats.unsolvedByType(questions, setOf("a"), listOf("log", "deriv", "empty", "log"))
+        assertEquals(listOf("log", "deriv", "empty"), counts.map { it.problemTypeId })
+        assertEquals(listOf(1, 1, 0), counts.map { it.count })
     }
 
     private fun session(id: String, startedAt: Long, status: SessionStatus) = ExamSession(

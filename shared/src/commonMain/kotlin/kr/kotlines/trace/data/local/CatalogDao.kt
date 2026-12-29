@@ -15,10 +15,10 @@ interface CatalogDao {
     suspend fun insertSubjects(rows: List<SubjectEntity>)
 
     @Insert
-    suspend fun insertUnits(rows: List<CurriculumUnitEntity>)
+    suspend fun insertCourses(rows: List<CourseEntity>)
 
     @Insert
-    suspend fun insertSubunits(rows: List<SubunitEntity>)
+    suspend fun insertUnits(rows: List<CurriculumUnitEntity>)
 
     @Insert
     suspend fun insertProblemTypes(rows: List<ProblemTypeEntity>)
@@ -32,15 +32,15 @@ interface CatalogDao {
     @Transaction
     suspend fun insertCatalog(
         subjects: List<SubjectEntity>,
+        courses: List<CourseEntity>,
         units: List<CurriculumUnitEntity>,
-        subunits: List<SubunitEntity>,
         problemTypes: List<ProblemTypeEntity>,
         baseProblems: List<BaseProblemEntity>,
         questions: List<QuestionEntity>,
     ) {
         insertSubjects(subjects)
+        insertCourses(courses)
         insertUnits(units)
-        insertSubunits(subunits)
         insertProblemTypes(problemTypes)
         insertBaseProblems(baseProblems)
         insertQuestions(questions)
@@ -49,14 +49,22 @@ interface CatalogDao {
     @Query("SELECT * FROM subject")
     suspend fun subjects(): List<SubjectEntity>
 
-    @Query("SELECT * FROM curriculum_unit")
+    @Query("SELECT * FROM course ORDER BY sortOrder")
+    suspend fun courses(): List<CourseEntity>
+
+    @Query("SELECT * FROM curriculum_unit ORDER BY sortOrder")
     suspend fun units(): List<CurriculumUnitEntity>
+
+    @Query("SELECT * FROM problem_types")
+    suspend fun problemTypes(): List<ProblemTypeEntity>
 
     @Query(
         """
-        SELECT * FROM question
-        WHERE subjectId = :subjectId AND contentTier = :contentTier
-        ORDER BY unitId, number
+        SELECT question.* FROM question
+        INNER JOIN curriculum_unit ON curriculum_unit.id = question.unitId
+        INNER JOIN course ON course.id = curriculum_unit.courseId
+        WHERE question.subjectId = :subjectId AND question.contentTier = :contentTier
+        ORDER BY course.sortOrder, curriculum_unit.sortOrder, question.number
         """,
     )
     suspend fun questions(subjectId: String, contentTier: String): List<QuestionEntity>
@@ -72,6 +80,9 @@ interface CatalogDao {
 interface StudentProblemStateDao {
     @Query("SELECT * FROM student_problem_state WHERE questionId = :questionId")
     suspend fun find(questionId: String): StudentProblemStateEntity?
+
+    @Query("SELECT questionId FROM student_problem_state WHERE status != :notAttempted")
+    suspend fun attemptedQuestionIds(notAttempted: String): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: StudentProblemStateEntity)

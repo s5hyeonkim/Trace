@@ -17,6 +17,10 @@ data class ExamSessionEntity(
     val submittedAt: Long?,
     val score: Int?,
     val maxScore: Int?,
+    /** 간편 채점은 학생이 적은 초. 연습·시험 보기는 앱이 잰 초. */
+    val elapsedSec: Int?,
+    /** 보상형 광고로 연 시험지 해설의 만료 시각. 서버 값의 기기 캐시. */
+    val explanationUnlockedUntil: Long?,
 )
 
 @Entity(
@@ -75,6 +79,7 @@ data class AnswerEntity(
     val answeredAt: Long,
     val gradedAt: Long?,
     val gradedDay: String?,
+    val timeSpentSec: Int?,
 )
 
 @Entity(tableName = "user_profile")
@@ -87,6 +92,8 @@ data class UserProfileEntity(
     val privacyAgreedAt: Long,
     val overseasConsentAt: Long?,
     val onboardedAt: Long,
+    /** PDF 워터마크와 마이 화면. 아직 없으면 null. */
+    val nickname: String?,
 )
 
 data class UnitGradedRow(

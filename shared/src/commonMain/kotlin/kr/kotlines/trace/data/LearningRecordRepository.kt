@@ -18,6 +18,25 @@ interface LearningRecordRepository {
     /** 채점된 답이면 문항 상태와 오답 행을 같은 기록으로 갱신한다. */
     suspend fun recordGradedAnswer(write: GradedAnswerWrite)
 
+    /**
+     * 세션의 답과 전체 시간을 한 트랜잭션으로 저장한다.
+     * 서술형이 아직 자기 채점 전이면 [score]는 null이고 세션은 submitted다.
+     */
+    suspend fun gradeSession(
+        sessionId: String,
+        answers: List<GradedAnswerWrite>,
+        submittedAt: Long,
+        score: Int?,
+        maxScore: Int,
+        elapsedSec: Int?,
+    )
+
+    /** 서버가 준 해설 만료 시각을 기기에 둔다. */
+    suspend fun setExplanationUnlockedUntil(sessionId: String, until: Long?)
+
+    /** 간편 채점은 학생이 적은 초, 연습·시험 보기는 앱이 잰 초. */
+    suspend fun setElapsedSec(sessionId: String, elapsedSec: Int?)
+
     suspend fun items(sessionId: String): List<SessionItem>
 
     suspend fun gradedAtMillis(): List<Long>

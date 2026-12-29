@@ -9,6 +9,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kr.kotlines.trace.domain.BaseProblem
 import kr.kotlines.trace.domain.ContentTier
+import kr.kotlines.trace.domain.Course
 import kr.kotlines.trace.domain.CurriculumUnit
 import kr.kotlines.trace.domain.EssayRubric
 import kr.kotlines.trace.domain.ExplanationStep
@@ -18,7 +19,6 @@ import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.ShortAnswerMatch
 import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.Subject
-import kr.kotlines.trace.domain.Subunit
 
 @Entity(tableName = "subject")
 data class SubjectEntity(
@@ -27,7 +27,7 @@ data class SubjectEntity(
 )
 
 @Entity(
-    tableName = "curriculum_unit",
+    tableName = "course",
     foreignKeys = [
         ForeignKey(
             entity = SubjectEntity::class,
@@ -38,14 +38,34 @@ data class SubjectEntity(
     ],
     indices = [Index("subjectId")],
 )
-data class CurriculumUnitEntity(
+data class CourseEntity(
     @PrimaryKey val id: String,
     val subjectId: String,
     val name: String,
+    val sortOrder: Int,
 )
 
 @Entity(
-    tableName = "subunit",
+    tableName = "curriculum_unit",
+    foreignKeys = [
+        ForeignKey(
+            entity = CourseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["courseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("courseId")],
+)
+data class CurriculumUnitEntity(
+    @PrimaryKey val id: String,
+    val courseId: String,
+    val name: String,
+    val sortOrder: Int,
+)
+
+@Entity(
+    tableName = "problem_types",
     foreignKeys = [
         ForeignKey(
             entity = CurriculumUnitEntity::class,
@@ -56,29 +76,11 @@ data class CurriculumUnitEntity(
     ],
     indices = [Index("unitId")],
 )
-data class SubunitEntity(
+data class ProblemTypeEntity(
     @PrimaryKey val id: String,
     val unitId: String,
     val name: String,
-)
-
-@Entity(
-    tableName = "problem_types",
-    foreignKeys = [
-        ForeignKey(
-            entity = SubjectEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["subjectId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("subjectId")],
-)
-data class ProblemTypeEntity(
-    @PrimaryKey val id: String,
-    val subjectId: String,
-    val name: String,
-    val achievementStandard: String,
+    val achievementCodes: String,
 )
 
 @Entity(
@@ -115,12 +117,6 @@ data class BaseProblemEntity(
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
-            entity = SubunitEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["subunitId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-        ForeignKey(
             entity = ProblemTypeEntity::class,
             parentColumns = ["id"],
             childColumns = ["problemTypeId"],
@@ -136,17 +132,15 @@ data class BaseProblemEntity(
     indices = [
         Index("subjectId"),
         Index("unitId"),
-        Index("subunitId"),
         Index("problemTypeId"),
         Index("baseProblemId"),
-        Index(value = ["subunitId", "number"], unique = true),
+        Index(value = ["unitId", "number"], unique = true),
     ],
 )
 data class QuestionEntity(
     @PrimaryKey val id: String,
     val subjectId: String,
     val unitId: String,
-    val subunitId: String,
     val number: Int,
     val problemTypeId: String,
     val baseProblemId: String,
@@ -173,7 +167,6 @@ internal fun Question.toEntity(): QuestionEntity = QuestionEntity(
     id = id,
     subjectId = subjectId,
     unitId = unitId,
-    subunitId = subunitId,
     number = number,
     problemTypeId = problemTypeId,
     baseProblemId = baseProblemId,
@@ -196,7 +189,6 @@ internal fun QuestionEntity.toDomain(): Question = Question(
     id = id,
     subjectId = subjectId,
     unitId = unitId,
-    subunitId = subunitId,
     number = number,
     problemTypeId = problemTypeId,
     baseProblemId = baseProblemId,
@@ -215,10 +207,11 @@ internal fun QuestionEntity.toDomain(): Question = Question(
     source = source,
 )
 
-internal fun Subunit.toEntity(): SubunitEntity = SubunitEntity(id, unitId, name)
-
 internal fun ProblemType.toEntity(): ProblemTypeEntity =
-    ProblemTypeEntity(id, subjectId, name, achievementStandard)
+    ProblemTypeEntity(id, unitId, name, Json.encodeToString(choiceList, achievementCodes))
+
+internal fun ProblemTypeEntity.toDomain(): ProblemType =
+    ProblemType(id, unitId, name, Json.decodeFromString(choiceList, achievementCodes))
 
 internal fun BaseProblem.toEntity(): BaseProblemEntity = BaseProblemEntity(id, problemTypeId, statement)
 
@@ -246,12 +239,25 @@ internal fun StudentProblemState.toEntity(questionId: String, updatedAt: Long): 
 
 internal fun subjectsFrom(
     subjects: List<SubjectEntity>,
+    courses: List<CourseEntity>,
     units: List<CurriculumUnitEntity>,
 ): List<Subject> =
     subjects.map { subject ->
         Subject(
             id = subject.id,
             name = subject.name,
-            units = units.filter { it.subjectId == subject.id }.map { CurriculumUnit(it.id, it.name) },
+            courses = courses
+                .filter { it.subjectId == subject.id }
+                .sortedBy { it.sortOrder }
+                .map { course ->
+                    Course(
+                        id = course.id,
+                        name = course.name,
+                        units = units
+                            .filter { it.courseId == course.id }
+                            .sortedBy { it.sortOrder }
+                            .map { CurriculumUnit(it.id, it.name) },
+                    )
+                },
         )
     }

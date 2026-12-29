@@ -14,7 +14,7 @@ import kr.kotlines.trace.domain.StudentProblemStatus
 import kr.kotlines.trace.domain.UnitGraded
 import kotlin.random.Random
 
-class RoomLearningRecordStore(
+class LocalLearningRecordStore(
     private val dao: LearningDao,
     private val newId: () -> String = { randomLocalId() },
 ) : LearningRecordRepository {
@@ -34,6 +34,8 @@ class RoomLearningRecordStore(
             submittedAt = null,
             score = null,
             maxScore = null,
+            elapsedSec = null,
+            explanationUnlockedUntil = null,
         )
         val items = questionIds.mapIndexed { index, questionId ->
             SessionItemEntity(
@@ -48,52 +50,36 @@ class RoomLearningRecordStore(
     }
 
     override suspend fun recordGradedAnswer(write: GradedAnswerWrite) {
-        val gradedAt = write.gradedAt
-        val correct = write.isCorrect
-        val state: StudentProblemStateEntity?
-        val wrong: WrongNoteEntity?
-        val clearWrong: Boolean
-        if (gradedAt != null && correct != null) {
-            state = StudentProblemState(
-                status = if (correct) StudentProblemStatus.CORRECT else StudentProblemStatus.WRONG,
-                markedDifficult = write.markedDifficult,
-            ).toEntity(write.questionId, gradedAt)
-            clearWrong = correct
-            wrong = if (correct) {
-                null
-            } else {
-                WrongNoteEntity(
-                    id = "local:${write.questionId}",
-                    userId = null,
-                    questionId = write.questionId,
-                    problemTypeId = write.problemTypeId,
-                    recordedAt = gradedAt,
-                )
-            }
-        } else {
-            state = null
-            wrong = null
-            clearWrong = false
-        }
-        dao.recordGraded(
-            answer = AnswerEntity(
-                sessionItemId = write.sessionItemId,
-                questionId = write.questionId,
-                choiceNo = write.choiceNo,
-                shortAnswer = write.shortAnswer,
-                essayText = write.essayText,
-                markedDifficult = write.markedDifficult,
-                isCorrect = correct,
-                score = write.score,
-                gradedBy = write.gradedBy?.stored,
-                answeredAt = write.answeredAt,
-                gradedAt = gradedAt,
-                gradedDay = gradedAt?.let(KoreaTime::day),
-            ),
-            state = state,
-            wrong = wrong,
-            clearWrong = clearWrong,
+        val row = gradedRow(write)
+        dao.recordGraded(row.answer, row.state, row.wrong, row.clearWrong)
+    }
+
+    override suspend fun gradeSession(
+        sessionId: String,
+        answers: List<GradedAnswerWrite>,
+        submittedAt: Long,
+        score: Int?,
+        maxScore: Int,
+        elapsedSec: Int?,
+    ) {
+        val pending = answers.any { it.isCorrect == null }
+        dao.gradeSession(
+            rows = answers.map(::gradedRow),
+            sessionId = sessionId,
+            status = if (pending) SessionStatus.Submitted.stored else SessionStatus.Graded.stored,
+            submittedAt = submittedAt,
+            score = score,
+            maxScore = maxScore,
+            elapsedSec = elapsedSec,
         )
+    }
+
+    override suspend fun setExplanationUnlockedUntil(sessionId: String, until: Long?) {
+        dao.setExplanationUnlockedUntil(sessionId, until)
+    }
+
+    override suspend fun setElapsedSec(sessionId: String, elapsedSec: Int?) {
+        dao.setElapsedSec(sessionId, elapsedSec)
     }
 
     override suspend fun items(sessionId: String): List<SessionItem> =
@@ -121,6 +107,56 @@ class RoomLearningRecordStore(
 fun randomLocalId(): String =
     "${Random.nextLong().toULong().toString(16)}${Random.nextLong().toULong().toString(16)}"
 
+private fun gradedRow(write: GradedAnswerWrite): GradedRow {
+    val gradedAt = write.gradedAt
+    val correct = write.isCorrect
+    val state: StudentProblemStateEntity?
+    val wrong: WrongNoteEntity?
+    val clearWrong: Boolean
+    if (gradedAt != null && correct != null) {
+        state = StudentProblemState(
+            status = if (correct) StudentProblemStatus.CORRECT else StudentProblemStatus.WRONG,
+            markedDifficult = write.markedDifficult,
+        ).toEntity(write.questionId, gradedAt)
+        clearWrong = correct
+        wrong = if (correct) {
+            null
+        } else {
+            WrongNoteEntity(
+                id = "local:${write.questionId}",
+                userId = null,
+                questionId = write.questionId,
+                problemTypeId = write.problemTypeId,
+                recordedAt = gradedAt,
+            )
+        }
+    } else {
+        state = null
+        wrong = null
+        clearWrong = false
+    }
+    return GradedRow(
+        answer = AnswerEntity(
+            sessionItemId = write.sessionItemId,
+            questionId = write.questionId,
+            choiceNo = write.choiceNo,
+            shortAnswer = write.shortAnswer,
+            essayText = write.essayText,
+            markedDifficult = write.markedDifficult,
+            isCorrect = correct,
+            score = write.score,
+            gradedBy = write.gradedBy?.stored,
+            answeredAt = write.answeredAt,
+            gradedAt = gradedAt,
+            gradedDay = gradedAt?.let(KoreaTime::day),
+            timeSpentSec = write.timeSpentSec,
+        ),
+        state = state,
+        wrong = wrong,
+        clearWrong = clearWrong,
+    )
+}
+
 private fun ExamSessionEntity.toDomain(): ExamSession = ExamSession(
     id = id,
     mode = SessionMode.fromStored(mode),
@@ -130,6 +166,8 @@ private fun ExamSessionEntity.toDomain(): ExamSession = ExamSession(
     submittedAt = submittedAt,
     score = score,
     maxScore = maxScore,
+    elapsedSec = elapsedSec,
+    explanationUnlockedUntil = explanationUnlockedUntil,
 )
 
 private fun SessionItemEntity.toDomain(): SessionItem = SessionItem(

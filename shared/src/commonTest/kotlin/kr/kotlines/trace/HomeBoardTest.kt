@@ -32,7 +32,20 @@ class HomeBoardTest {
     @Test
     fun recentUnitsFollowCatalogOrderAndSkipEmptySubjects() {
         val names = HomeBoard.recentUnits(SubjectCatalog.all).map { it.unitName }
-        assertEquals(listOf("대수", "미적분Ⅰ"), names)
+        assertEquals(
+            listOf(
+                "지수함수와 로그함수",
+                "삼각함수",
+                "수열",
+                "함수의 극한과 연속",
+                "미분",
+                "적분",
+                "경우의 수",
+                "확률",
+                "통계",
+            ),
+            names,
+        )
     }
 
     @Test
@@ -42,7 +55,7 @@ class HomeBoardTest {
             listOf("sample-algebra-001", "sample-algebra-003", "sample-calculus1-001"),
             problems.map { it.questionId },
         )
-        assertEquals("대수", problems[0].unitName)
+        assertEquals("지수함수와 로그함수", problems[0].unitName)
         assertEquals(2, problems[0].points)
     }
 
@@ -51,13 +64,13 @@ class HomeBoardTest {
         assertTrue(HomeBoard.searchUnits("  ", SubjectCatalog.all).isEmpty())
         assertTrue(HomeBoard.searchUnits("수학", SubjectCatalog.all).isEmpty())
         assertTrue(HomeBoard.searchUnits("국어", SubjectCatalog.all).isEmpty())
-        assertEquals(listOf("대수"), HomeBoard.searchUnits("대수", SubjectCatalog.all).map { it.unitName })
-        assertEquals(listOf("미적분Ⅰ"), HomeBoard.searchUnits("미적", SubjectCatalog.all).map { it.unitName })
+        assertEquals(listOf("지수함수와 로그함수"), HomeBoard.searchUnits("로그", SubjectCatalog.all).map { it.unitName })
+        assertEquals(listOf("미분"), HomeBoard.searchUnits("미분", SubjectCatalog.all).map { it.unitName })
     }
 
     @Test
     fun solveOpensTheRequestedQuestionInsideTheUnit() {
-        val questions = SampleQuestions.all.filter { it.unitId == SubjectCatalog.MATH_ALGEBRA }
+        val questions = SampleQuestions.all.filter { it.unitId == SubjectCatalog.MATH_ALGEBRA_EXP_LOG }
         assertEquals(0, solveStartIndex(questions, null))
         assertEquals(1, solveStartIndex(questions, "sample-algebra-003"))
         assertEquals(0, solveStartIndex(questions, "missing"))
