@@ -4,6 +4,7 @@ import kr.kotlines.trace.data.CatalogQuestionRepository
 import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.data.SubjectRepository
 import kr.kotlines.trace.domain.ContentTier
+import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.SubjectCatalog
@@ -32,6 +33,11 @@ class LocalCatalogStore(
         seedIfEmpty()
         val question = dao.question(questionId)?.toDomain() ?: return emptyList()
         return dao.twins(question.baseProblemId, questionId).map { it.toDomain() }
+    }
+
+    override suspend fun problemTypes(): List<ProblemType> {
+        seedIfEmpty()
+        return dao.problemTypes().map { it.toDomain() }
     }
 
     private suspend fun seedIfEmpty() {

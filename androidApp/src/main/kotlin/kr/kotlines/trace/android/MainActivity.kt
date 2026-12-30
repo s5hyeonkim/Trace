@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
                 learning = stores.learning,
                 records = stores.records,
                 catalog = stores.catalog,
+                states = stores.states,
             )
         }
     }

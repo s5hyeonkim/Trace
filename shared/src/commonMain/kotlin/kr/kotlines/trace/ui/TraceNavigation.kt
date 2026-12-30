@@ -15,11 +15,15 @@ enum class TraceTab(val label: String) {
 sealed interface TraceRoute {
     data object Root : TraceRoute
 
-    /** 단원이나 문항을 지정하면 그 풀이부터 연다. 없으면 과목 전체의 첫 문항이다. */
+    /**
+     * 단원이나 문항을 지정하면 그 풀이부터 연다. 없으면 과목 전체의 첫 문항이다.
+     * [sessionId]가 있으면 이미 시작한 연습·시험 보기 세션의 문항만 연다.
+     */
     data class Solve(
         val subjectId: String,
         val unitId: String? = null,
         val questionId: String? = null,
+        val sessionId: String? = null,
     ) : TraceRoute
 }
 
