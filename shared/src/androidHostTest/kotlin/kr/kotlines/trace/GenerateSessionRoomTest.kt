@@ -4,7 +4,10 @@ import kotlinx.coroutines.test.runTest
 import kr.kotlines.trace.data.local.LocalCatalogStore
 import kr.kotlines.trace.data.local.LocalLearningRecordStore
 import kr.kotlines.trace.data.local.LocalStudentProblemStateStore
+import kr.kotlines.trace.domain.GenerateKindCounts
 import kr.kotlines.trace.domain.GenerateSessionConfig
+import kr.kotlines.trace.domain.GenerateSolvedPolicy
+import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.StudentProblemState
 import kr.kotlines.trace.domain.StudentProblemStatus
@@ -91,6 +94,63 @@ class GenerateSessionRoomTest {
             )
             assertEquals(GenerateStart.Shortage, shortage)
             assertTrue(records.sessions().none { it.startedAt == 40L })
+
+            val unitCounts = board.unitCounts(
+                listOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG, SubjectCatalog.MATH_ALGEBRA_TRIG),
+            )
+            assertEquals(listOf(3, 0), unitCounts.map { it.total })
+            val kindCounts = board.kindCounts(
+                unitIds = setOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG),
+                problemTypeIds = setOf("pt-al-log"),
+                points = setOf(2, 3, 4),
+            )
+            assertEquals(1, kindCounts.first { it.kind == QuestionKind.ESSAY }.unsolved)
+            assertEquals(8, board.summary(GenerateKindCounts(multipleChoice = 1, essay = 1)).estimatedMinutes)
+
+            val byKind = start(
+                mode = SessionMode.Practice,
+                unitIds = setOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG),
+                problemTypeIds = setOf("pt-al-log"),
+                points = setOf(2, 3, 4),
+                startedAt = 50L,
+                kindCounts = GenerateKindCounts(multipleChoice = 1, essay = 1),
+            ) as GenerateStart.Started
+            assertEquals(listOf("sample-algebra-003", "sample-algebra-essay"), byKind.questions.map { it.id })
+            assertEquals(
+                GenerateSessionConfig(
+                    unitIds = listOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG),
+                    problemTypeIds = listOf("pt-al-log"),
+                    points = listOf(2, 3, 4),
+                    kindCounts = GenerateKindCounts(multipleChoice = 1, essay = 1),
+                ),
+                GenerateSessionConfig.fromJson(byKind.configJson),
+            )
+
+            val filled = start(
+                mode = SessionMode.Exam,
+                unitIds = setOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG),
+                problemTypeIds = setOf("pt-al-log"),
+                points = setOf(2, 3, 4),
+                startedAt = 60L,
+                kindCounts = GenerateKindCounts(multipleChoice = 2),
+                fillWithSolved = true,
+            ) as GenerateStart.Started
+            assertEquals(listOf("sample-algebra-001", "sample-algebra-003"), filled.questions.map { it.id })
+            assertEquals(
+                GenerateSolvedPolicy.FillWithSolved,
+                GenerateSessionConfig.fromJson(filled.configJson).solvedPolicy,
+            )
+
+            val included = start(
+                mode = SessionMode.Practice,
+                unitIds = setOf(SubjectCatalog.MATH_ALGEBRA_EXP_LOG),
+                problemTypeIds = setOf("pt-al-log"),
+                points = setOf(2, 3, 4),
+                startedAt = 70L,
+                kindCounts = GenerateKindCounts(multipleChoice = 2),
+                unsolvedOnly = false,
+            ) as GenerateStart.Started
+            assertEquals(listOf("sample-algebra-001", "sample-algebra-003"), included.questions.map { it.id })
         } finally {
             db.close()
         }
