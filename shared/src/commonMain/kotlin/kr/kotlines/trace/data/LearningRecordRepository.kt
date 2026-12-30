@@ -1,8 +1,10 @@
 package kr.kotlines.trace.data
 
+import kr.kotlines.trace.domain.DraftAnswerWrite
 import kr.kotlines.trace.domain.ExamSession
 import kr.kotlines.trace.domain.GradedAnswerWrite
 import kr.kotlines.trace.domain.ResumePoint
+import kr.kotlines.trace.domain.SavedAnswer
 import kr.kotlines.trace.domain.SessionItem
 import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.UnitGraded
@@ -17,6 +19,16 @@ interface LearningRecordRepository {
 
     /** 채점된 답이면 문항 상태와 오답 행을 같은 기록으로 갱신한다. */
     suspend fun recordGradedAnswer(write: GradedAnswerWrite)
+
+    /**
+     * 채점 전 답을 저장한다. 이미 채점된 행은 그대로 둔다.
+     * 문항 상태와 오답 행은 바꾸지 않는다.
+     */
+    suspend fun saveDraftAnswer(write: DraftAnswerWrite)
+
+    suspend fun session(sessionId: String): ExamSession?
+
+    suspend fun answers(sessionId: String): List<SavedAnswer>
 
     /**
      * 세션의 답과 전체 시간을 한 트랜잭션으로 저장한다.

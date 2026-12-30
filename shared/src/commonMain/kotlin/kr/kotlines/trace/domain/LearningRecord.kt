@@ -118,7 +118,41 @@ data class SessionAnswer(
     val metCriteria: Set<Int> = emptySet(),
     val markedDifficult: Boolean = false,
     val timeSpentSec: Int? = null,
+    val answeredAt: Long? = null,
 )
+
+/** 채점 전 답. 문항 상태와 오답 행은 바꾸지 않는다. */
+data class DraftAnswerWrite(
+    val sessionItemId: String,
+    val questionId: String,
+    val choiceNo: Int? = null,
+    val shortAnswer: String? = null,
+    val essayText: String? = null,
+    val markedDifficult: Boolean = false,
+    val answeredAt: Long,
+    val timeSpentSec: Int? = null,
+)
+
+/** 기기에 저장된 답. 채점 전이면 [gradedAt]이 없다. */
+data class SavedAnswer(
+    val sessionItemId: String,
+    val questionId: String,
+    val choiceNo: Int? = null,
+    val shortAnswer: String? = null,
+    val essayText: String? = null,
+    val markedDifficult: Boolean = false,
+    val isCorrect: Boolean? = null,
+    val score: Int? = null,
+    val gradedBy: GradedBy? = null,
+    val answeredAt: Long,
+    val gradedAt: Long? = null,
+    val timeSpentSec: Int? = null,
+) {
+    val hasAnswer: Boolean
+        get() = choiceNo != null || !shortAnswer.isNullOrBlank() || !essayText.isNullOrBlank()
+
+    val graded: Boolean get() = gradedAt != null
+}
 
 data class GradedSession(
     val sessionId: String,

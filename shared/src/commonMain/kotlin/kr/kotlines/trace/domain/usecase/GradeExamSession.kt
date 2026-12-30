@@ -69,7 +69,7 @@ class GradeExamSession(
             isCorrect = correct,
             score = points,
             gradedBy = gradedBy,
-            answeredAt = at,
+            answeredAt = answer?.answeredAt ?: at,
             gradedAt = at,
             timeSpentSec = answer?.timeSpentSec,
         )
@@ -89,7 +89,7 @@ class GradeExamSession(
         isCorrect = null,
         score = null,
         gradedBy = null,
-        answeredAt = at,
+        answeredAt = answer?.answeredAt ?: at,
         gradedAt = null,
         timeSpentSec = answer?.timeSpentSec,
     )

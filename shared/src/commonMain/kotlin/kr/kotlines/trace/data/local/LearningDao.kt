@@ -85,13 +85,33 @@ interface LearningDao {
     @Query("SELECT * FROM answer WHERE sessionItemId = :sessionItemId")
     suspend fun answer(sessionItemId: String): AnswerEntity?
 
+    @Query(
+        """
+        SELECT answer.* FROM answer
+        INNER JOIN session_item ON session_item.id = answer.sessionItemId
+        WHERE session_item.sessionId = :sessionId
+        ORDER BY session_item.orderNo
+        """,
+    )
+    suspend fun answers(sessionId: String): List<AnswerEntity>
+
     @Query("SELECT * FROM session_item WHERE sessionId = :sessionId ORDER BY orderNo")
     suspend fun items(sessionId: String): List<SessionItemEntity>
+
+    @Query("SELECT * FROM exam_session WHERE id = :id")
+    suspend fun session(id: String): ExamSessionEntity?
 
     @Query("SELECT * FROM exam_session")
     suspend fun sessions(): List<ExamSessionEntity>
 
-    @Query("SELECT sessionItemId FROM answer")
+    @Query(
+        """
+        SELECT sessionItemId FROM answer
+        WHERE choiceNo IS NOT NULL
+           OR (shortAnswer IS NOT NULL AND shortAnswer != '')
+           OR (essayText IS NOT NULL AND essayText != '')
+        """,
+    )
     suspend fun answeredItemIds(): List<String>
 
     @Query("SELECT gradedAt FROM answer WHERE gradedAt IS NOT NULL")
