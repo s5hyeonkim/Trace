@@ -28,4 +28,21 @@ class LocalStudentProblemStateStore(
 
     override suspend fun attemptedQuestionIds(): Set<String> =
         dao.attemptedQuestionIds(StudentProblemStatus.NOT_ATTEMPTED.name).toSet()
+
+    override suspend fun states(questionIds: List<String>): Map<String, StudentProblemState> {
+        val ids = questionIds.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val stored = dao.findAll(ids).associate { row ->
+            row.questionId to StudentProblemState(
+                status = StudentProblemStatus.valueOf(row.status),
+                markedDifficult = row.markedDifficult,
+            )
+        }
+        return ids.associateWith { id ->
+            stored[id] ?: StudentProblemState(
+                status = StudentProblemStatus.NOT_ATTEMPTED,
+                markedDifficult = false,
+            )
+        }
+    }
 }
