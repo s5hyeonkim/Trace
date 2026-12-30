@@ -38,11 +38,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kr.kotlines.trace.domain.CurriculumUnit
 import kr.kotlines.trace.domain.GENERATE_POINTS
+import kr.kotlines.trace.domain.GENERATE_KIND_MAX
+import kr.kotlines.trace.domain.GENERATE_KIND_MIN
 import kr.kotlines.trace.domain.GENERATE_SHORTAGE
+import kr.kotlines.trace.domain.GenerateKindCounts
+import kr.kotlines.trace.domain.GenerateSolvedPolicy
+import kr.kotlines.trace.domain.GenerateSummary
+import kr.kotlines.trace.domain.KindGenerateCount
+import kr.kotlines.trace.domain.QuestionKind
+import kr.kotlines.trace.domain.UnitGenerateCount
+import kr.kotlines.trace.domain.clampGenerateKindCount
 import kr.kotlines.trace.domain.ProblemType
 import kr.kotlines.trace.domain.Subject
 import kr.kotlines.trace.domain.TypeGenerateCount
@@ -51,7 +61,7 @@ import kr.kotlines.trace.domain.canStartGenerate
 /**
  * 단원별 문제 뽑기. 시안 "단원별 문제 뽑기"(Generate)를 따른다.
  * 위에서부터 단원 고르기(과목마다 2열), 유형 켜고 끄기(F-GEN-08), 난이도(배점), 아래 고정 줄에 요약과 연습·시험 보기.
- * 시안의 문항 종류별 개수(객관식·주관식·서술형)와 "푼 문제 포함"은 기능이 생기면 붙인다(#27).
+ * 종류별 개수, 총 문항과 예상 시간, 문제 범위, 대단원별 문항 수는 넘겨받을 때만 보인다(기본값이면 숨김).
  */
 @Composable
 fun GenerateScreen(
@@ -67,7 +77,16 @@ fun GenerateScreen(
     onTogglePoints: (Int) -> Unit,
     onStartPractice: () -> Unit,
     onStartExam: () -> Unit,
+    unitCounts: List<UnitGenerateCount> = emptyList(),
+    kindCounts: GenerateKindCounts? = null,
+    kindAvailable: List<KindGenerateCount> = emptyList(),
+    onChangeKindCount: ((QuestionKind, Int) -> Unit)? = null,
+    summary: GenerateSummary? = null,
+    solvedPolicy: GenerateSolvedPolicy = GenerateSolvedPolicy.UnsolvedOnly,
+    onChangeSolvedPolicy: ((GenerateSolvedPolicy) -> Unit)? = null,
+    onFillWithSolved: (() -> Unit)? = null,
 ) {
+    val totalByUnit = unitCounts.associate { it.unitId to it.total }
     val countByType = counts.associateBy { it.problemTypeId }
     val visibleTypes = types.filter { it.unitId in selectedUnitIds }
     val onTypeIds = enabledTypeIds.intersect(visibleTypes.map { it.id }.toSet())
@@ -120,6 +139,7 @@ fun GenerateScreen(
                                 pair.forEach { unit ->
                                     UnitChip(
                                         unit = unit,
+                                        total = totalByUnit[unit.id],
                                         checked = unit.id in selectedUnitIds,
                                         onToggle = { onToggleUnit(unit.id) },
                                         modifier = Modifier.weight(1f),
@@ -157,6 +177,24 @@ fun GenerateScreen(
                     }
                 }
             }
+            if (kindCounts != null && onChangeKindCount != null) {
+                item {
+                    Column(Modifier.padding(top = 14.dp)) {
+                        WhiteCard {
+                            KIND_ROWS.forEachIndexed { index, row ->
+                                val unsolvedOfKind = kindAvailable.firstOrNull { it.kind == row.kind }?.unsolved
+                                KindCounterRow(
+                                    label = row.label,
+                                    hint = row.hint + (unsolvedOfKind?.let { " · 안 푼 ${it}개" } ?: ""),
+                                    value = kindCounts.of(row.kind),
+                                    showLine = index < KIND_ROWS.lastIndex,
+                                    onChange = { onChangeKindCount(row.kind, clampGenerateKindCount(it)) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Row(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
@@ -181,16 +219,22 @@ fun GenerateScreen(
                 }
             }
             item {
-                Text(
-                    "아직 안 푼 문항에서만 뽑아요",
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
-                    style = TraceType.caption2,
-                    color = TraceColors.textMuted,
-                )
+                if (onChangeSolvedPolicy != null) {
+                    ScopeSegment(solvedPolicy, onChangeSolvedPolicy)
+                } else {
+                    Text(
+                        "아직 안 푼 문항에서만 뽑아요",
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                        style = TraceType.caption2,
+                        color = TraceColors.textMuted,
+                    )
+                }
             }
         }
         BottomBar(
             unsolved = unsolved,
+            summary = summary,
+            onFillWithSolved = onFillWithSolved,
             shortage = shortage,
             canStart = canStart,
             onStartPractice = onStartPractice,
@@ -234,6 +278,7 @@ private fun SectionHeader(
 @Composable
 private fun UnitChip(
     unit: CurriculumUnit,
+    total: Int?,
     checked: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -261,6 +306,9 @@ private fun UnitChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (total != null) {
+            Text("${total}문항", style = TraceType.micro, color = TraceColors.textMuted, maxLines = 1)
+        }
     }
 }
 
@@ -391,6 +439,8 @@ private fun PointChip(label: String, on: Boolean, onClick: () -> Unit, modifier:
 @Composable
 private fun BottomBar(
     unsolved: Int,
+    summary: GenerateSummary?,
+    onFillWithSolved: (() -> Unit)?,
     shortage: Boolean,
     canStart: Boolean,
     onStartPractice: () -> Unit,
@@ -403,7 +453,48 @@ private fun BottomBar(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (shortage) {
-                Text(GENERATE_SHORTAGE, style = TraceType.caption1, color = TraceColors.danger)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        GENERATE_SHORTAGE,
+                        modifier = Modifier.weight(1f),
+                        style = TraceType.caption1,
+                        color = TraceColors.danger,
+                    )
+                    if (onFillWithSolved != null) {
+                        Box(
+                            Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button, onClick = onFillWithSolved)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "푼 문제로 채우기",
+                                style = TraceType.caption1,
+                                fontWeight = FontWeight.Bold,
+                                color = TraceColors.primary,
+                            )
+                        }
+                    }
+                }
+            } else if (summary != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("총 ", style = TraceType.caption1, color = TraceColors.textSecondary)
+                    Text(
+                        "${summary.total}문항",
+                        style = TraceType.caption1,
+                        fontWeight = FontWeight.Bold,
+                        color = TraceColors.textPrimary,
+                    )
+                    Text(", 예상 ${summary.estimatedMinutes}분", style = TraceType.caption1, color = TraceColors.textSecondary)
+                    Spacer(Modifier.weight(1f))
+                    SmallPill("객관식 ${summary.multipleChoice}")
+                    Spacer(Modifier.width(4.dp))
+                    SmallPill("주관식 ${summary.shortAnswer}")
+                    Spacer(Modifier.width(4.dp))
+                    SmallPill("서술형 ${summary.essay}")
+                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("켠 유형의 안 푼 문항 ", style = TraceType.caption1, color = TraceColors.textSecondary)
@@ -448,6 +539,126 @@ private fun OutlineButton(text: String, enabled: Boolean, onClick: () -> Unit, m
             color = if (enabled) TraceColors.textPrimary else TraceColors.textMuted,
         )
     }
+}
+
+private data class KindRow(val kind: QuestionKind, val label: String, val hint: String)
+
+private val KIND_ROWS = listOf(
+    KindRow(QuestionKind.MULTIPLE_CHOICE, "객관식", "5지선다, 자동 채점"),
+    KindRow(QuestionKind.SHORT_ANSWER, "주관식", "답만 입력하면 자동 채점"),
+    KindRow(QuestionKind.ESSAY, "서술형", "풀이를 쓰고 제출 후 직접 채점"),
+)
+
+@Composable
+private fun KindCounterRow(
+    label: String,
+    hint: String,
+    value: Int,
+    showLine: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().height(58.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = TraceType.body2, fontWeight = FontWeight.Bold, color = TraceColors.textPrimary)
+                Text(hint, style = TraceType.micro, color = TraceColors.textMuted, maxLines = 1)
+            }
+            StepButton("−", "$label 줄이기", enabled = value > GENERATE_KIND_MIN) { onChange(value - 1) }
+            Text(
+                "$value",
+                modifier = Modifier.width(28.dp),
+                style = TraceType.body1,
+                fontWeight = FontWeight.ExtraBold,
+                color = TraceColors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            StepButton("+", "$label 늘리기", enabled = value < GENERATE_KIND_MAX) { onChange(value + 1) }
+        }
+        if (showLine) Box(Modifier.fillMaxWidth().height(1.dp).background(TraceColors.divider))
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(shape)
+            .border(1.dp, TraceColors.border, shape)
+            .background(TraceColors.card)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            symbol,
+            style = TraceType.title3,
+            color = if (enabled) TraceColors.textPrimary else TraceColors.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun ScopeSegment(policy: GenerateSolvedPolicy, onChange: (GenerateSolvedPolicy) -> Unit) {
+    Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("문제 범위", style = TraceType.caption1, fontWeight = FontWeight.Bold, color = TraceColors.textSecondary)
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(BarLine)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            listOf(
+                GenerateSolvedPolicy.UnsolvedOnly to "안 푼 문제만",
+                GenerateSolvedPolicy.IncludeSolved to "푼 문제 포함",
+            ).forEach { (value, label) ->
+                val on = policy == value || (value == GenerateSolvedPolicy.UnsolvedOnly && policy == GenerateSolvedPolicy.FillWithSolved)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (on) TraceColors.card else Color.Transparent)
+                        .clickable(role = Role.RadioButton) { onChange(value) }
+                        .semantics { selected = on },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = TraceType.caption1,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        color = if (on) TraceColors.textPrimary else TraceColors.textSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallPill(text: String) {
+    Text(
+        text,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(TraceColors.divider)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        style = TraceType.micro,
+        fontWeight = FontWeight.Bold,
+        color = TraceColors.textSecondary,
+        maxLines = 1,
+    )
 }
 
 /** 꺼진 체크 상자 테두리. 시안 `#B3AEA9`. */
