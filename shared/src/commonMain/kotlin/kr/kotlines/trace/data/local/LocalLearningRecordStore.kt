@@ -1,11 +1,14 @@
 package kr.kotlines.trace.data.local
 
 import kr.kotlines.trace.data.LearningRecordRepository
+import kr.kotlines.trace.domain.DraftAnswerWrite
 import kr.kotlines.trace.domain.ExamSession
 import kr.kotlines.trace.domain.GradedAnswerWrite
+import kr.kotlines.trace.domain.GradedBy
 import kr.kotlines.trace.domain.KoreaTime
 import kr.kotlines.trace.domain.LearningStats
 import kr.kotlines.trace.domain.ResumePoint
+import kr.kotlines.trace.domain.SavedAnswer
 import kr.kotlines.trace.domain.SessionItem
 import kr.kotlines.trace.domain.SessionMode
 import kr.kotlines.trace.domain.SessionStatus
@@ -53,6 +56,33 @@ class LocalLearningRecordStore(
         val row = gradedRow(write)
         dao.recordGraded(row.answer, row.state, row.wrong, row.clearWrong)
     }
+
+    override suspend fun saveDraftAnswer(write: DraftAnswerWrite) {
+        val existing = dao.answer(write.sessionItemId)
+        if (existing?.gradedAt != null) return
+        dao.upsertAnswer(
+            AnswerEntity(
+                sessionItemId = write.sessionItemId,
+                questionId = write.questionId,
+                choiceNo = write.choiceNo,
+                shortAnswer = write.shortAnswer,
+                essayText = write.essayText,
+                markedDifficult = write.markedDifficult,
+                isCorrect = null,
+                score = null,
+                gradedBy = null,
+                answeredAt = write.answeredAt,
+                gradedAt = null,
+                gradedDay = null,
+                timeSpentSec = write.timeSpentSec,
+            ),
+        )
+    }
+
+    override suspend fun session(sessionId: String): ExamSession? = dao.session(sessionId)?.toDomain()
+
+    override suspend fun answers(sessionId: String): List<SavedAnswer> =
+        dao.answers(sessionId).map { it.toDomain() }
 
     override suspend fun gradeSession(
         sessionId: String,
@@ -175,4 +205,19 @@ private fun SessionItemEntity.toDomain(): SessionItem = SessionItem(
     sessionId = sessionId,
     questionId = questionId,
     orderNo = orderNo,
+)
+
+private fun AnswerEntity.toDomain(): SavedAnswer = SavedAnswer(
+    sessionItemId = sessionItemId,
+    questionId = questionId,
+    choiceNo = choiceNo,
+    shortAnswer = shortAnswer,
+    essayText = essayText,
+    markedDifficult = markedDifficult,
+    isCorrect = isCorrect,
+    score = score,
+    gradedBy = gradedBy?.let(GradedBy::fromStored),
+    answeredAt = answeredAt,
+    gradedAt = gradedAt,
+    timeSpentSec = timeSpentSec,
 )

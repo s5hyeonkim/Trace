@@ -2,12 +2,10 @@ package kr.kotlines.trace.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kr.kotlines.trace.data.CatalogQuestionRepository
 import kr.kotlines.trace.data.InMemoryQuestionRepository
@@ -41,20 +39,25 @@ import kr.kotlines.trace.data.SampleQuestions
 import kr.kotlines.trace.data.StudentProblemStateRepository
 import kr.kotlines.trace.data.UserProfileRepository
 import kr.kotlines.trace.data.WrongNoteStore
+import kr.kotlines.trace.domain.ExamSessionState
 import kr.kotlines.trace.domain.GENERATE_POINTS
-import kr.kotlines.trace.domain.GradedAnswerWrite
-import kr.kotlines.trace.domain.GradedBy
-import kr.kotlines.trace.domain.GradeResult
 import kr.kotlines.trace.domain.Question
 import kr.kotlines.trace.domain.QuestionKind
 import kr.kotlines.trace.domain.SessionMode
-import kr.kotlines.trace.domain.Subject
+import kr.kotlines.trace.domain.SessionStatus
 import kr.kotlines.trace.domain.SubjectCatalog
+import kr.kotlines.trace.domain.shouldAutoSubmit
 import kr.kotlines.trace.domain.usecase.GenerateBoard
 import kr.kotlines.trace.domain.usecase.GenerateStart
+import kr.kotlines.trace.domain.usecase.GradePracticeQuestion
 import kr.kotlines.trace.domain.usecase.HomeLearningQueries
+import kr.kotlines.trace.domain.usecase.LoadExamSession
 import kr.kotlines.trace.domain.usecase.LoadGenerateBoard
+import kr.kotlines.trace.domain.usecase.MoveExamQuestion
+import kr.kotlines.trace.domain.usecase.SaveExamAnswer
 import kr.kotlines.trace.domain.usecase.StartGenerateSession
+import kr.kotlines.trace.domain.usecase.SubmitExamSession
+import kr.kotlines.trace.domain.usecase.TickExamSession
 import kr.kotlines.trace.domain.usecase.epochMillis
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -77,8 +80,8 @@ fun TraceApp(
     var nav by remember { mutableStateOf(TraceNavigation()) }
     var homeSnapshot by remember { mutableStateOf<HomeSnapshot?>(null) }
     var homeReload by remember { mutableStateOf(0) }
-    var solveQuestions by remember { mutableStateOf<List<Question>>(emptyList()) }
-    var sessionItems by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var examState by remember { mutableStateOf<ExamSessionState?>(null) }
+    val inForeground = rememberIsAppForeground()
     var generateBoard by remember { mutableStateOf<GenerateBoard?>(null) }
     var selectedUnitIds by remember { mutableStateOf(SubjectCatalog.math.units.map { it.id }.toSet()) }
     var enabledTypeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -99,26 +102,43 @@ fun TraceApp(
 
     val route = nav.route
     LaunchedEffect(route, catalog, records) {
-        val solve = route as? TraceRoute.Solve ?: return@LaunchedEffect
-        val store = records
-        val sessionId = solve.sessionId
-        if (sessionId != null && store != null && catalog != null) {
-            val items = store.items(sessionId).sortedBy { it.orderNo }
-            solveQuestions = items.mapNotNull { catalog.findById(it.questionId) }
-            sessionItems = items.associate { it.questionId to it.id }
+        val solve = route as? TraceRoute.Solve ?: run {
+            examState = null
             return@LaunchedEffect
         }
-        val questions = catalog?.publicQuestions(solve.subjectId, solve.unitId)
-            ?: repository.questionsFor(solve.subjectId, solve.unitId)
-        solveQuestions = questions
-        if (store != null && questions.isNotEmpty()) {
-            val startedId = store.startSession(
-                mode = SessionMode.Practice,
-                configJson = "{}",
-                questionIds = questions.map { it.id },
-                startedAt = epochMillis(),
+        val questions = catalog ?: return@LaunchedEffect
+        val store = records ?: return@LaunchedEffect
+        examState = try {
+            LoadExamSession(questions, store).open(
+                sessionId = solve.sessionId,
+                subjectId = solve.subjectId,
+                unitId = solve.unitId,
+                startQuestionId = solve.questionId,
             )
-            sessionItems = store.items(startedId).associate { it.questionId to it.id }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    LaunchedEffect(route, examState?.sessionId, examState?.status, inForeground) {
+        val store = records ?: return@LaunchedEffect
+        val questions = catalog ?: return@LaunchedEffect
+        if (route !is TraceRoute.Solve) return@LaunchedEffect
+        val save = SaveExamAnswer(store)
+        val tick = TickExamSession(save)
+        val submit = SubmitExamSession(store, questions)
+        while (true) {
+            delay(1_000)
+            val current = examState ?: break
+            if (current.status != SessionStatus.InProgress) break
+            val next = tick(current, epochMillis(), inForeground, deltaSec = 1)
+            examState = next
+            if (next.shouldAutoSubmit()) {
+                submit(next)
+                examState = LoadExamSession(questions, store).read(next.sessionId)
+                homeReload += 1
+                break
+            }
         }
     }
 
@@ -215,35 +235,60 @@ fun TraceApp(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
-                    route is TraceRoute.Solve -> SolveScreen(
-                        subject = SubjectCatalog.find(route.subjectId),
-                        questions = solveQuestions,
-                        startQuestionId = route.questionId,
-                        onGraded = { result, question ->
-                            wrongNotes.record(result)
-                            val itemId = sessionItems[result.questionId]
-                            val store = records
-                            if (store != null && itemId != null) {
-                                scope.launch {
-                                    val now = epochMillis()
-                                    store.recordGradedAnswer(
-                                        GradedAnswerWrite(
-                                            sessionItemId = itemId,
-                                            questionId = result.questionId,
-                                            problemTypeId = question.problemTypeId,
-                                            choiceNo = if (result.selectedIndex >= 0) result.selectedIndex + 1 else null,
-                                            isCorrect = result.isCorrect,
-                                            score = if (result.isCorrect) question.points else 0,
-                                            gradedBy = GradedBy.Auto,
-                                            answeredAt = now,
-                                            gradedAt = now,
-                                        ),
-                                    )
-                                    homeReload += 1
-                                }
-                            }
-                        },
-                    )
+                    route is TraceRoute.Solve -> {
+                        val state = examState
+                        val store = records
+                        val questions = catalog
+                        if (state == null || store == null || questions == null) {
+                            Box(Modifier.fillMaxSize().background(TraceColors.background))
+                        } else {
+                            val save = SaveExamAnswer(store)
+                            val move = MoveExamQuestion(questions, save)
+                            ExamScreen(
+                                state = state,
+                                onChoice = { choiceNo ->
+                                    scope.launch { examState = save.choice(state, choiceNo) }
+                                },
+                                onShortAnswer = { text ->
+                                    scope.launch { examState = save.shortAnswer(state, text) }
+                                },
+                                onEssayText = { text ->
+                                    scope.launch { examState = save.essayText(state, text) }
+                                },
+                                onToggleDifficult = {
+                                    scope.launch { examState = save.toggleDifficult(state) }
+                                },
+                                onPrev = {
+                                    scope.launch { examState = move.prev(state) }
+                                },
+                                onNext = {
+                                    scope.launch { examState = move.next(state) }
+                                },
+                                onJump = { orderNo ->
+                                    scope.launch { examState = move.jump(state, orderNo) }
+                                },
+                                onGradePractice = {
+                                    scope.launch {
+                                        examState = GradePracticeQuestion(questions, store)(state)
+                                        homeReload += 1
+                                    }
+                                },
+                                onRequestSubmit = {
+                                    examState = state.copy(confirmingSubmit = true)
+                                },
+                                onConfirmSubmit = {
+                                    scope.launch {
+                                        SubmitExamSession(store, questions)(state)
+                                        examState = LoadExamSession(questions, store).read(state.sessionId)
+                                        homeReload += 1
+                                    }
+                                },
+                                onCancelSubmit = {
+                                    examState = state.copy(confirmingSubmit = false)
+                                },
+                            )
+                        }
+                    }
                     nav.tab == TraceTab.Home -> {
                         val snapshot = homeSnapshot
                         if (snapshot == null) {
@@ -420,86 +465,6 @@ private fun startGenerate(
 }
 
 @Composable
-private fun SolveScreen(
-    subject: Subject?,
-    questions: List<Question>,
-    startQuestionId: String?,
-    onGraded: (GradeResult, Question) -> Unit,
-) {
-    var index by remember(questions, startQuestionId) {
-        mutableStateOf(solveStartIndex(questions, startQuestionId))
-    }
-    var selected by remember(index) { mutableStateOf<Int?>(null) }
-    var result by remember(index) { mutableStateOf<GradeResult?>(null) }
-    val question = questions.getOrNull(index)
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (subject == null || question == null) {
-            Text("풀 문항이 없습니다.", style = TraceType.body1, color = TraceColors.textPrimary)
-        } else if (question.kind != QuestionKind.MULTIPLE_CHOICE) {
-            Text(question.prompt, style = TraceType.title3, color = TraceColors.textPrimary)
-            Text(
-                "이 문항은 시험 보기 화면에서 풉니다.",
-                style = TraceType.body2,
-                color = TraceColors.textSecondary,
-            )
-            if (index < questions.lastIndex) {
-                TraceButton(
-                    text = "다음 문항",
-                    size = TraceButtonSize.Medium,
-                    onClick = { index += 1 },
-                )
-            }
-        } else {
-            Text(question.prompt, style = TraceType.title3, color = TraceColors.textPrimary)
-            question.choices.forEachIndexed { i, choice ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = result == null) { selected = i },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = selected == i, onClick = null)
-                    Text(
-                        "${i + 1}. $choice",
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = TraceType.body1,
-                        color = TraceColors.textPrimary,
-                    )
-                }
-            }
-            val graded = result
-            if (graded == null) {
-                TraceButton(
-                    text = "채점",
-                    enabled = selected != null,
-                    size = TraceButtonSize.Large,
-                    onClick = {
-                        val gradedResult = question.grade(selected!!)
-                        result = gradedResult
-                        onGraded(gradedResult, question)
-                    },
-                )
-            } else {
-                GradeBanner(
-                    correct = graded.isCorrect,
-                    title = if (graded.isCorrect) "정답" else "오답 (정답: ${graded.correctIndex + 1}번)",
-                    detail = question.explanation,
-                )
-                if (index < questions.lastIndex) {
-                    TraceButton(
-                        text = "다음 문항",
-                        size = TraceButtonSize.Medium,
-                        onClick = { index += 1 },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun WrongNoteScreen(questions: List<Question>) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -532,22 +497,4 @@ private fun TraceCard(
         border = BorderStroke(1.dp, TraceColors.border),
         content = content,
     )
-}
-
-@Composable
-private fun GradeBanner(correct: Boolean, title: String, detail: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (correct) TraceColors.correctFill else TraceColors.wrongFill)
-                .padding(16.dp),
-            style = TraceType.title1,
-            color = TraceColors.textPrimary,
-        )
-        if (detail.isNotBlank()) {
-            Text(detail, style = TraceType.body2, color = TraceColors.textPrimary)
-        }
-    }
 }
