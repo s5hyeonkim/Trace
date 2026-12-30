@@ -10,4 +10,7 @@ interface StudentProblemStateRepository {
 
     /** 맞음·틀림이 있는 문항. 행이 없거나 안 풀었으면 빠진다. */
     suspend fun attemptedQuestionIds(): Set<String>
+
+    /** 요청한 문항의 상태. 행이 없으면 안 풂이고 어려움이 아니다. */
+    suspend fun states(questionIds: List<String>): Map<String, StudentProblemState>
 }
